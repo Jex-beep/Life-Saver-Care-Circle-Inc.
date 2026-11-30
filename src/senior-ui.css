@@ -19,8 +19,17 @@
   height: 100%;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  /* "safe": centred when it fits; when it is taller than the screen it
+     starts at the top instead of spilling up under the navbar. */
+  justify-content: safe center;
   gap: clamp(12px, 2vh, 28px);
+}
+
+/* About text panels: on short screens (e.g. a 1366×640 laptop) some are taller
+   than the space. Let only those scroll instead of being cut off; when the
+   content fits, there is no scrollbar and nothing changes. */
+.pager-page-inner:has(> .ab-section-paged) {
+  overflow-y: auto;
 }
 
 /* Grids inside a full-height section stretch to absorb leftover space */
@@ -327,9 +336,8 @@
   transition: transform 240ms var(--ease-out), box-shadow 240ms var(--ease-out), border-color 200ms ease;
 }
 
+/* The card itself isn't clickable (only its Add button is), so no lift. */
 .product-card:hover {
-  transform: translateY(-4px);
-  box-shadow: var(--shadow-md);
   border-color: var(--accent-border);
 }
 
@@ -454,6 +462,20 @@
 
 .ann-bar-close:hover {
   background: rgba(255, 255, 255, 0.22);
+}
+
+/* ---------- 11b. Paper grain (trial) ----------
+   A very faint noise texture behind everything. It sits below all content
+   (z-index -1), so photos and white cards cover it; it only shows in the
+   open page background. Kept near the edge of visibility on purpose. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.07;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .16 0 0 0 0 .17 0 0 0 0 .43 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 /* ---------- 12. Motion ----------

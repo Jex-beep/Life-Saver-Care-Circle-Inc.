@@ -9,6 +9,13 @@
       "autoPort": true
     },
     {
+      "name": "healthcare-dev-live",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev:live"],
+      "port": 5175,
+      "autoPort": true
+    },
+    {
       "name": "healthcare-api",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev", "--prefix", "server"],

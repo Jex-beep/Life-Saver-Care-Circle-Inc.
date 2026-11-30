@@ -7,6 +7,7 @@ import { PillIcon } from '../components/Icons.jsx'
 import Pager from '../components/Pager.jsx'
 import FooterPage from '../components/FooterPage.jsx'
 import BranchFinder from '../components/BranchFinder.jsx'
+import { shortBranchName } from '../data/branches.js'
 import useGridFit from '../hooks/useGridFit.js'
 
 /* Cards shrink with the viewport before the grid gives up a column or row.
@@ -112,7 +113,7 @@ function Catalog({ pharmacies, products, error, branchId, setBranchId, onCheckou
           <option value="">Choose your pharmacy branch…</option>
           {pharmacies.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.name} — {p.city}
+              {shortBranchName(p.name)} — {p.city}
             </option>
           ))}
         </select>
@@ -124,6 +125,10 @@ function Catalog({ pharmacies, products, error, branchId, setBranchId, onCheckou
           onChange={(e) => pick(setSearch)(e.target.value)}
         />
       </div>
+
+      {!branchId && (
+        <p className="shop-hint">Choose a pharmacy branch first. Prices and stock depend on the branch.</p>
+      )}
 
       <div className="shop-cats" role="tablist" aria-label="Medicine categories">
         {categories.map((c) => (
@@ -147,24 +152,27 @@ function Catalog({ pharmacies, products, error, branchId, setBranchId, onCheckou
               const outHere = branchId && p.stock === 0
               return (
                 <div key={p.id} className={`product-card ${outHere ? 'is-out' : ''}`}>
-                  <div className="product-top">
-                    <span className="product-tile"><PillIcon size={20} /></span>
-                    {p.requires_rx && <span className="rx-chip" title="Prescription required">Rx required</span>}
-                  </div>
+                  {p.requires_rx && (
+                    <div className="product-top">
+                      <span className="rx-chip" title="Prescription required">Rx required</span>
+                    </div>
+                  )}
                   <h3>{p.name}</h3>
                   {p.generic_name && <p className="muted small">{p.generic_name}</p>}
                   <p className="product-cat">{p.category}</p>
                   <StockLine product={p} pharmacies={pharmacies} branch={branch} onSwitchBranch={switchBranch} />
                   <div className="product-foot">
                     <span className="product-price">{peso(p.price)}</span>
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      disabled={!branchId || p.stock === 0}
-                      onClick={() => cart.add(p)}
-                    >
-                      {!branchId ? 'Pick a branch' : p.stock === 0 ? 'Out of stock' : 'Add'}
-                    </button>
+                    {branchId && (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        disabled={p.stock === 0}
+                        onClick={() => cart.add(p)}
+                      >
+                        {p.stock === 0 ? 'Out of stock' : 'Add'}
+                      </button>
+                    )}
                   </div>
                 </div>
               )

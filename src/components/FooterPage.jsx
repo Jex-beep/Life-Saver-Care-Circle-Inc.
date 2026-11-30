@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { STATIC_MODE } from '../config.js'
 import { api } from '../api.js'
-import { PhoneIcon, MailIcon, FacebookIcon, CalendarIcon } from './Icons.jsx'
+import { PhoneIcon, MailIcon, FacebookIcon } from './Icons.jsx'
 
 const REASONS = [
   { id: 'book', label: 'Book a clinic visit' },
@@ -44,14 +44,12 @@ export default function FooterPage() {
         {/* Left column: contact methods */}
         <div className="fpage2-col">
           <a href="tel:+639325688028" className="cm-card">
-            <span className="cm-num">01</span>
             <h3><PhoneIcon size={18} className="inline-icon" /> Call the care desk</h3>
             <p className="cm-value">0932 568 8028</p>
             <p className="cm-note">Best for same-day visits and urgent branch questions.</p>
           </a>
 
           <a href="mailto:info@lscarecircle.com.ph" className="cm-card">
-            <span className="cm-num">02</span>
             <h3><MailIcon size={18} className="inline-icon" /> Email support</h3>
             <p className="cm-value">info@lscarecircle.com.ph</p>
             <p className="cm-note">Use this for documents, partnerships, and longer requests.</p>
@@ -63,13 +61,12 @@ export default function FooterPage() {
             rel="noopener noreferrer"
             className="cm-card"
           >
-            <span className="cm-num">03</span>
             <h3><FacebookIcon size={18} className="inline-icon" /> Facebook updates</h3>
             <p className="cm-value">Life Saver Services PH</p>
             <p className="cm-note">Message the team and follow announcements from branches.</p>
           </a>
 
-          <div className="cm-card cm-card-dark">
+          <div className="cm-card cm-hours">
             <span className="cm-eyebrow">Clinic hours</span>
             <h3 className="cm-hours-title">Monday to Saturday</h3>
             <p>8:00 AM to 5:00 PM. Availability may vary by branch and service.</p>
@@ -81,11 +78,8 @@ export default function FooterPage() {
           <div className="cm-form-head">
             <div>
               <h2>Send a request</h2>
-              <p>Use this layout for appointments, pharmacy questions, and branch inquiries.</p>
+              <p>Questions about appointments, medicines, or a branch? Leave your number and our care desk will call or text you back.</p>
             </div>
-            {!STATIC_MODE && (
-              <Link to="/track" className="cm-form-link">Response queue</Link>
-            )}
           </div>
 
           <form onSubmit={handleSubmit} className="cm-form">

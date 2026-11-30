@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api.js'
 import { branchBadges } from './Branches.jsx'
+import { shortBranchName } from '../data/branches.js'
 import { CheckCircleIcon } from '../components/Icons.jsx'
 import Pager from '../components/Pager.jsx'
 import FooterPage from '../components/FooterPage.jsx'
@@ -220,7 +221,7 @@ export default function Book() {
                   <span key={badge.label} className={`badge ${badge.cls}`}>{badge.label}</span>
                 ))}
               </div>
-              <h3>{b.name}</h3>
+              <h3 title={b.name}>{shortBranchName(b.name)}</h3>
               <p className="branch-loc">{b.city}, {b.province}</p>
             </button>
           ))}

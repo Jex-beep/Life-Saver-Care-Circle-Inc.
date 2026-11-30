@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { sortByDistance, resolvePlace, mapEmbedUrl, mapsLinkUrl } from '../data/geo.js'
 import { MapPinIcon, PhoneIcon } from './Icons.jsx'
+import { shortBranchName } from '../data/branches.js'
 
 /**
  * Shared clinic/pharmacy finder with:
@@ -95,7 +96,7 @@ export default function BranchFinder({ branches, bookPath = null, orderPath = nu
               className={`finder-item ${selected?.id === b.id ? 'is-selected' : ''}`}
               onClick={() => setSelected(b)}
             >
-              <span className="finder-item-name">{b.name}</span>
+              <span className="finder-item-name" title={b.name}>{shortBranchName(b.name)}</span>
               <span className="finder-item-loc">
                 {b.city}, {b.province}
                 {b.distanceKm != null && Number.isFinite(b.distanceKm) && (

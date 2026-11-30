@@ -9,8 +9,10 @@
   --surface: #fff;
   --surface-2: #f7f7fc;     /* tinted surface for layering panels */
   --surface-3: #eeeef8;
-  --border: #dedeee;
-  --border-strong: #c4c4de; /* visible dividers for low-vision users */
+  /* Alpha borders: same tone as the old solid #dedeee / #c4c4de on white,
+     but they tint with whatever sits behind (cream panels, tinted cards). */
+  --border: rgba(40, 44, 110, 0.15);
+  --border-strong: rgba(40, 44, 110, 0.28); /* visible dividers for low-vision users */
   --code-bg: #f5f5fb;
   --accent: #5054bd;        /* darkened from #5a5ec4 → 6.1:1 on white */
   --accent-strong: #43479f;

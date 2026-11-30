@@ -738,6 +738,16 @@
   margin-bottom: 18px;
 }
 
+/* .ab-section (further down) adds 96px of top padding, which used to be the
+   only thing keeping these panels below the navbar. The pager page now clears
+   the navbar itself on desktop, so drop it there or the gap doubles. The
+   doubled class beats .ab-section's later rule. */
+@media (min-width: 861px) {
+  .ab-section.ab-section-paged {
+    padding-top: 0;
+  }
+}
+
 .ab-vision-paged {
   align-self: stretch;
   flex: 1;
@@ -2304,17 +2314,20 @@ code {
   flex-shrink: 0;
 }
 
+/* Plain label, not a pill: the colour and caps already make it stand out. */
 .rx-chip {
-  font-size: clamp(9.5px, 1.1vh, 11px);
+  font-size: clamp(10.5px, 1.2vh, 12px);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  padding: 3px clamp(6px, 0.8vw, 10px);
-  border-radius: 999px;
-  background: rgba(232, 71, 31, 0.08);
   color: var(--warm-strong);
-  border: 1px solid rgba(232, 71, 31, 0.3);
   white-space: nowrap;
+}
+
+.shop-hint {
+  margin: 0;
+  font-weight: 600;
+  color: var(--warm-strong);
 }
 
 .product-card h3 {
@@ -3100,33 +3113,37 @@ code {
 .fpage2-col {
   display: flex;
   flex-direction: column;
-  gap: 16px;
 }
 
+/* Contact methods read as one list separated by rules, not four boxes. */
 .cm-card {
   display: block;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 20px 22px;
-  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 18px 0;
   text-decoration: none;
   color: inherit;
-  transition: border-color var(--transition), transform var(--transition), box-shadow var(--transition);
 }
 
-.cm-card:hover {
-  border-color: var(--accent-border);
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-sm);
+.cm-card:first-child {
+  padding-top: 4px;
 }
 
-.cm-num {
-  display: block;
-  font-family: var(--heading);
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--warm);
-  margin-bottom: 6px;
+/* Side by side, start the list level with the form's heading
+   (the form card has 32px of inner padding). */
+@media (min-width: 861px) {
+  .fpage2-col {
+    padding-top: 32px;
+  }
+}
+
+.cm-card:last-child {
+  border-bottom: 0;
+}
+
+a.cm-card:hover .cm-value,
+a.cm-card:focus-visible .cm-value {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .cm-card h3 {
@@ -3151,13 +3168,7 @@ code {
   margin: 0;
 }
 
-.cm-card-dark {
-  background: #13102a;
-  border-color: #13102a;
-  color: #fff;
-}
-
-.cm-card-dark .cm-eyebrow {
+.cm-hours .cm-eyebrow {
   color: var(--warm);
 }
 
@@ -3165,13 +3176,13 @@ code {
   font-family: var(--heading);
   font-size: 20px;
   font-weight: 800;
-  color: #fff;
+  color: var(--text-h);
   margin: 6px 0 8px;
 }
 
-.cm-card-dark p:not(.cm-eyebrow) {
+.cm-hours p:not(.cm-eyebrow) {
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.78);
+  color: var(--text);
   margin: 0;
 }
 
@@ -3385,7 +3396,7 @@ code {
   font-family: var(--heading);
   font-size: 20px;
   font-weight: 800;
-  color: #fff !important;   /* force it — something may be overriding this */
+  color: var(--text-h);
   margin: 6px 0 8px;
 }
 
@@ -3402,5 +3413,5 @@ code {
   overflow-y: auto;
   justify-content: flex-start;
   /* clear the fixed navbar so scrolling form content doesn't start under it */
-  padding-top: calc(var(--navbar-h) + 8px);
+  padding-top: calc(var(--navbar-h) + 28px);
 }

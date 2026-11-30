@@ -3,6 +3,13 @@
  * Mirrors the shape of GET /api/branches so the UI code stays compatible.
  * TODO: fill in real address/phone per branch from the client.
  */
+/* "Life Saver Medical Services - Zabarte" -> "Zabarte". For lists, where the
+   prefix repeats on every row and hides the part that tells branches apart.
+   Headings, summaries and receipts keep the full official name. */
+export function shortBranchName(name = '') {
+  return name.replace(/^Life Saver (Medical Services|Pharmacy)\s*[-–]\s*/i, '') || name
+}
+
 export const BRANCHES = [
   { id: 1,  name: 'Life Saver Medical Services - Zabarte',             target_client: 'Yakap only',               area: 'NCR and Rizal',  province: 'NCR',      city: 'Quezon City',      address: '', phone: '' },
   { id: 2,  name: 'Life Saver Medical Services - Dona Imelda',         target_client: 'Yakap and Gamot - Owned',  area: 'NCR and Rizal',  province: 'NCR',      city: 'Quezon City',      address: '', phone: '' },

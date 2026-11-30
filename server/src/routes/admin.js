@@ -850,6 +850,52 @@ router.delete('/announcements/:id', async (req, res) => {
   }
 })
 
+/* ---------- Contact form inquiries (superadmin) ---------- */
+
+const INQ_MIGRATION_HINT =
+  'Inquiries are not set up yet — run supabase/migration-005-inquiries.sql against your RDS database.'
+
+router.get('/inquiries', async (_req, res) => {
+  try {
+    const { rows } = await db.query(
+      `SELECT * FROM inquiries ORDER BY (status = 'new') DESC, created_at DESC LIMIT 500`
+    )
+    res.json(rows)
+  } catch (err) {
+    if (/inquiries/.test(err.message)) return res.status(503).json({ error: INQ_MIGRATION_HINT })
+    res.status(500).json({ error: err.message })
+  }
+})
+
+router.patch('/inquiries/:id', async (req, res) => {
+  const status = req.body?.status
+  if (!['new', 'handled'].includes(status)) return res.status(400).json({ error: 'Status must be new or handled' })
+  try {
+    const { rows } = await db.query(
+      `UPDATE inquiries
+          SET status = $1,
+              handled_at = CASE WHEN $1 = 'handled' THEN now() ELSE NULL END
+        WHERE id = $2
+        RETURNING *`,
+      [status, Number(req.params.id)]
+    )
+    if (rows.length === 0) return res.status(404).json({ error: 'Inquiry not found' })
+    res.json(rows[0])
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+router.delete('/inquiries/:id', async (req, res) => {
+  try {
+    const { rows } = await db.query(`DELETE FROM inquiries WHERE id = $1 RETURNING id`, [Number(req.params.id)])
+    if (rows.length === 0) return res.status(404).json({ error: 'Inquiry not found' })
+    res.json({ deleted: rows[0].id })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
 /* ---------- Branches CRUD ---------- */
 
 router.get('/branches', async (_req, res) => {

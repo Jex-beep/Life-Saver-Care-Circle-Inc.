@@ -52,6 +52,19 @@
   padding: 20px clamp(16px, 7vw, 110px) 64px;
 }
 
+/* The navbar is an overlay (position: absolute in App.css), so pages start
+   underneath it. Full-bleed photo sections are meant to run behind it and
+   cancel this page's 20px with margin: -20px; every other page has to push
+   its content below the bar itself, or its heading hides under the nav
+   (Branches, Pharmacy). mobile.css (<= 860px) handles phones and tablets.
+   The later `.pager-page-scroll .pager-page-inner` rule still wins for
+   scrolling pages, which have their own clearance. */
+@media (min-width: 861px) {
+  .pager-page-inner:not(:has(> .hp-hero, > .ab-cover-paged, > .ab-vision-paged, > .svc-page-wrap)) {
+    padding-top: calc(var(--navbar-h) + 20px);
+  }
+}
+
 .pager-page-scroll .pager-page-inner {
   overflow-y: auto;
   justify-content: flex-start;

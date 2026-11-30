@@ -7,12 +7,18 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 // server/scripts/ -> up two levels -> project root -> supabase/
 const supabaseDir = path.join(__dirname, '..', '..', 'supabase')
 
-const files = [
-  // 'schema.sql',  // already applied successfully — skip to avoid duplicate seed data
-  'migration-002-capacity-blocks.sql',
-  'migration-003-announcements.sql',
-  'migration-004-inventory-roles-maps.sql',
-]
+/* Pass file names to run only those, e.g.
+     node scripts/run-migrations.js migration-005-inquiries.sql
+   With no arguments it runs the default list below. */
+const files = process.argv.slice(2).length
+  ? process.argv.slice(2)
+  : [
+      // 'schema.sql',  // already applied successfully — skip to avoid duplicate seed data
+      'migration-002-capacity-blocks.sql',
+      'migration-003-announcements.sql',
+      'migration-004-inventory-roles-maps.sql',
+      'migration-005-inquiries.sql',
+    ]
 
 async function run() {
   for (const file of files) {

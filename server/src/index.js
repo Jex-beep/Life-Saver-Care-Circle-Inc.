@@ -7,6 +7,11 @@ import adminRoutes from './routes/admin.js'
 
 const app = express()
 
+/* Render (and AWS later) sit in front of the app as a proxy. Without this,
+   every visitor looks like the same IP and the rate limits below would
+   lock everyone out together. */
+app.set('trust proxy', 1)
+
 /* Only our real site (and local dev) may call this API from a browser. */
 const ALLOWED_ORIGINS = [
   'https://lscarecircle.com.ph',
@@ -35,6 +40,16 @@ const loginLimiter = rateLimit({
   legacyHeaders: false,
 })
 app.use('/api/admin/login', loginLimiter)
+
+/* Stop bots from flooding the contact form inbox. GETs are not counted. */
+const inquiryLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 5, // 5 messages per IP per hour
+  message: { error: 'You have sent several requests already. Please wait a while or call the care desk.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+})
+app.post('/api/inquiries', inquiryLimiter)
 
 app.get('/api/health', (_req, res) => res.json({ ok: true, service: 'life-saver-api' }))
 app.use('/api', publicRoutes)

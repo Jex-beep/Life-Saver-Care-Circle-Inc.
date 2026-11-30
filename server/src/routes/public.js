@@ -288,6 +288,35 @@ router.post('/bookings', async (req, res) => {
   }
 })
 
+/* ---------- Contact form ("Send a request") ---------- */
+
+const INQUIRY_REASONS = ['book', 'yakap', 'order', 'branch', 'other']
+
+router.post('/inquiries', async (req, res) => {
+  const name = String(req.body?.name || '').trim()
+  const mobile = String(req.body?.mobile || '').trim()
+  const message = String(req.body?.message || '').trim()
+  const reason = INQUIRY_REASONS.includes(req.body?.reason) ? req.body.reason : 'other'
+
+  if (!name || !mobile) return res.status(400).json({ error: 'Please enter your name and mobile number' })
+  if (name.length > 120) return res.status(400).json({ error: 'Name is too long' })
+  if (!/^[0-9+()\-\s]{7,20}$/.test(mobile)) return res.status(400).json({ error: 'Please enter a valid mobile number' })
+  if (message.length > 2000) return res.status(400).json({ error: 'Message is too long (2,000 characters max)' })
+
+  try {
+    const { rows } = await db.query(
+      `INSERT INTO inquiries (name, mobile, reason, message)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id, created_at`,
+      [name, mobile, reason, message]
+    )
+    res.status(201).json(rows[0])
+  } catch (err) {
+    console.error('[inquiries]', err.message)
+    res.status(500).json({ error: 'Could not send your request. Please call the care desk.' })
+  }
+})
+
 /* ---------- Track booking or order by reference ---------- */
 
 router.get('/track/:reference', async (req, res) => {

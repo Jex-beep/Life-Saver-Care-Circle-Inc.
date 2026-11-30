@@ -15,6 +15,7 @@ const REASONS = [
 export default function FooterPage() {
   const [form, setForm] = useState({ name: '', mobile: '', reason: 'book', message: '' })
   const [status, setStatus] = useState('idle') // idle | sending | sent | error
+  const [errorText, setErrorText] = useState('')
 
   function update(field, value) {
     setForm((f) => ({ ...f, [field]: value }))
@@ -28,7 +29,11 @@ export default function FooterPage() {
       await api.post('/inquiries', form)
       setStatus('sent')
       setForm({ name: '', mobile: '', reason: 'book', message: '' })
-    } catch {
+    } catch (err) {
+      /* The API explains what to fix (bad number, too many sends); show that,
+         but not the developer hints api.js uses when the server is down. */
+      const msg = err?.message || ''
+      setErrorText(/npm run dev|server is not running|Cannot reach/i.test(msg) ? '' : msg)
       setStatus('error')
     }
   }
@@ -137,7 +142,11 @@ export default function FooterPage() {
             </label>
 
             {status === 'sent' && <p className="success-box">Your request has been sent — we'll get back to you shortly.</p>}
-            {status === 'error' && <p className="error-box">Something went wrong. Please try again or call the care desk.</p>}
+            {status === 'error' && (
+              <p className="error-box" role="alert">
+                {errorText || 'Something went wrong.'} Please try again or call the care desk.
+              </p>
+            )}
 
             <div className="cm-form-actions">
               <button type="submit" className="btn btn-primary" disabled={status === 'sending'}>

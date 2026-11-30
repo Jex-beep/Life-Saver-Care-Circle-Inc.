@@ -10,6 +10,7 @@ import {
   BuildingIcon,
   BoxIcon,
   MegaphoneIcon,
+  MailIcon,
   LogOutIcon,
 } from '../../components/Icons.jsx'
 
@@ -22,6 +23,7 @@ const PAGE_TITLES = {
   '/admin/schedule': 'Weekly Schedule',
   '/admin/settings': 'Branch Settings',
   '/admin/announcements': 'Announcements',
+  '/admin/inquiries': 'Inquiries',
   '/admin/manage': 'Manage System',
 }
 
@@ -75,6 +77,7 @@ export default function AdminLayout() {
           <NavItem to="/admin/orders" Icon={PillIcon}>Orders</NavItem>
           <NavItem to="/admin/inventory" Icon={BoxIcon}>Medicine Stock</NavItem>
           <NavItem to="/admin/capacity" Icon={GaugeIcon}>Capacity</NavItem>
+          {isSuper && <NavItem to="/admin/inquiries" Icon={MailIcon}>Inquiries</NavItem>}
         </nav>
 
         {/* Handlers work the counter; changing how the branch runs is not theirs. */}

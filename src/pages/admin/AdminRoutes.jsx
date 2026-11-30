@@ -9,6 +9,7 @@ import AdminOrders from './AdminOrders.jsx'
 import Capacity from './Capacity.jsx'
 import Inventory from './Inventory.jsx'
 import Announcements from './Announcements.jsx'
+import Inquiries from './Inquiries.jsx'
 import Schedule from './Schedule.jsx'
 import Settings from './Settings.jsx'
 import Manage from './Manage.jsx'
@@ -58,7 +59,8 @@ export default function AdminRoutes() {
             <Route path="schedule" element={<Schedule />} />
             <Route path="settings" element={value.isManager ? <Settings /> : <Navigate to="/admin" replace />} />
             <Route path="announcements" element={value.isSuper ? <Announcements /> : <Navigate to="/admin" replace />} />
-            <Route path="manage" element={value.isSuper ? <Manage /> : <Navigate to="/admin" replace />} />
+            <Route path="inquiries" element={value.isSuper ? <Inquiries /> : <Navigate to="/admin" replace />} />
+            <Route path="manage"element={value.isSuper ? <Manage /> : <Navigate to="/admin" replace />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Route>
         </Routes>

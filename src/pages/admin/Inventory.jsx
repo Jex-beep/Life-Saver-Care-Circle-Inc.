@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { adminApi, peso } from '../../api.js'
 import { useAdmin } from './AdminRoutes.jsx'
 import { PillIcon, SearchIcon, BuildingIcon } from '../../components/Icons.jsx'
@@ -121,7 +122,8 @@ function BranchStock({ canStockIn, branchId }) {
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('')
-  const [level, setLevel] = useState('')
+  const [params] = useSearchParams()
+  const [level, setLevel] = useState(() => (LEVELS.some((l) => l.value === params.get('level')) ? params.get('level') : ''))
   const [loading, setLoading] = useState(true)
 
   const load = useCallback(() => {

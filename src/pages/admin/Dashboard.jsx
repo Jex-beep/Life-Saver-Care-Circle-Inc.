@@ -5,7 +5,7 @@ import { useAdmin } from './AdminRoutes.jsx'
 import { BOOKING_LABELS } from './bookingLabels.js'
 import CountUp from '../../components/bits/CountUp.jsx'
 import useStagger from '../../components/bits/useStagger.js'
-import { CalendarIcon, PillIcon, GaugeIcon } from '../../components/Icons.jsx'
+import { CalendarIcon, PillIcon, GaugeIcon, BoxIcon } from '../../components/Icons.jsx'
 
 const localToday = () => {
   const d = new Date()
@@ -79,6 +79,16 @@ export default function Dashboard() {
             <span className="adm-kpi-label">Payments to verify</span>
           </div>
           <Link to="/admin/orders" className="adm-kpi-link">Review</Link>
+        </div>
+        <div className={`adm-card adm-kpi ${summary?.lowStock > 0 ? 'is-warn' : ''}`}>
+          <span className="adm-kpi-icon"><BoxIcon size={20} /></span>
+          <div>
+            <span className="adm-kpi-value">
+              {summary ? <CountUp to={summary.lowStock ?? 0} duration={1.2} /> : '—'}
+            </span>
+            <span className="adm-kpi-label">Low on stock</span>
+          </div>
+          <Link to="/admin/inventory?level=low" className="adm-kpi-link">Restock</Link>
         </div>
       </div>
 

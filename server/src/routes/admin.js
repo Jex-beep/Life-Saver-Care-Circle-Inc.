@@ -102,14 +102,25 @@ router.get('/summary', async (req, res) => {
     let pendingSql = `SELECT COUNT(*) FROM bookings WHERE status = 'pending' AND booking_date >= $1`
     if (branchId) {
       pendingParams.push(branchId)
-      pendingSql += ` AND branch_id = ${pendingParams.length}`
+      pendingSql += ` AND branch_id = $${pendingParams.length}`
     }
 
-    const [bookingsResult, ordersResult, verifyResult, pendingResult] = await Promise.all([
+    /* Low stock: still on the shelf but at or under the branch's restock limit.
+       Out-of-stock (0) rows are left out — most medicines start at 0 and would drown the alert. */
+    const lowParams = []
+    let lowSql = `SELECT COUNT(*) FROM branch_inventory
+                  WHERE is_available = true AND stock > 0 AND stock <= low_stock_at`
+    if (branchId) {
+      lowParams.push(branchId)
+      lowSql += ` AND branch_id = $${lowParams.length}`
+    }
+
+    const [bookingsResult, ordersResult, verifyResult, pendingResult, lowResult] = await Promise.all([
       db.query(bookingsSql, bookingsParams),
       db.query(ordersSql, ordersParams),
       db.query(verifySql, verifyParams),
       db.query(pendingSql, pendingParams),
+      db.query(lowSql, lowParams),
     ])
 
     res.json({
@@ -117,6 +128,7 @@ router.get('/summary', async (req, res) => {
       openOrders: Number(ordersResult.rows[0].count) || 0,
       paymentsToVerify: Number(verifyResult.rows[0].count) || 0,
       pendingBookings: Number(pendingResult.rows[0].count) || 0,
+      lowStock: Number(lowResult.rows[0].count) || 0,
     })
   } catch (err) {
     res.status(500).json({ error: err.message })

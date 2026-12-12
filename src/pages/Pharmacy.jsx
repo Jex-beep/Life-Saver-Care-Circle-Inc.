@@ -20,6 +20,8 @@ import {
   BugIcon,
 } from '../components/Icons.jsx'
 import Pager from '../components/Pager.jsx'
+import ContactFields from '../components/ContactFields.jsx'
+import { contactProblem, normalizeMobile } from '../contact.js'
 import FooterPage from '../components/FooterPage.jsx'
 import BranchFinder from '../components/BranchFinder.jsx'
 import { shortBranchName } from '../data/branches.js'
@@ -326,6 +328,8 @@ function Catalog({ pharmacies, products, mostOrdered, error, branchId, setBranch
 function Checkout({ branch, onBack, onDone }) {
   const cart = useCart()
   const [form, setForm] = useState({ customer_name: '', phone: '', email: '', philhealth_no: '', notes: '' })
+  const [contactMethod, setContactMethod] = useState('mobile')
+  const problem = !form.customer_name.trim() ? 'Enter your full name.' : contactProblem({ method: contactMethod, ...form })
   const [paymentMethod, setPaymentMethod] = useState('onsite')
   const [paymentRef, setPaymentRef] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -335,6 +339,7 @@ function Checkout({ branch, onBack, onDone }) {
 
   async function submitOrder(e) {
     e.preventDefault()
+    if (problem) return
     setSubmitting(true)
     setError('')
     try {
@@ -344,6 +349,9 @@ function Checkout({ branch, onBack, onDone }) {
         payment_method: paymentMethod,
         payment_ref: paymentRef,
         ...form,
+        customer_name: form.customer_name.trim(),
+        phone: normalizeMobile(form.phone),
+        email: form.email.trim(),
       })
       cart.clear()
       onDone(result)
@@ -383,14 +391,14 @@ function Checkout({ branch, onBack, onDone }) {
           Full name *
           <input required value={form.customer_name} onChange={(e) => setForm({ ...form, customer_name: e.target.value })} />
         </label>
-        <label>
-          Mobile number *
-          <input required type="tel" placeholder="09XX XXX XXXX" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-        </label>
-        <label>
-          Email (optional)
-          <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-        </label>
+        <ContactFields
+          method={contactMethod}
+          onMethod={setContactMethod}
+          phone={form.phone}
+          onPhone={(v) => setForm((f) => ({ ...f, phone: v }))}
+          email={form.email}
+          onEmail={(v) => setForm((f) => ({ ...f, email: v }))}
+        />
         <label>
           PhilHealth number (optional)
           <input value={form.philhealth_no} onChange={(e) => setForm({ ...form, philhealth_no: e.target.value })} />
@@ -430,7 +438,17 @@ function Checkout({ branch, onBack, onDone }) {
           )}
         </fieldset>
 
-        <button type="submit" className="btn btn-primary" disabled={submitting || cart.items.length === 0}>
+        {problem && (
+          <p className="wizard-hint" id="checkout-hint">
+            {problem}
+          </p>
+        )}
+        <button
+          type="submit"
+          className="btn btn-primary"
+          disabled={submitting || cart.items.length === 0 || !!problem}
+          aria-describedby={problem ? 'checkout-hint' : undefined}
+        >
           {submitting ? 'Placing order…' : `Place Order — ${peso(cart.total)}`}
         </button>
       </form>

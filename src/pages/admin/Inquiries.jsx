@@ -118,7 +118,8 @@ export default function Inquiries() {
             <div>
               <div className="ann-admin-meta">
                 <strong>{i.name}</strong>
-                <a href={`tel:${i.mobile.replace(/[^0-9+]/g, '')}`}>{i.mobile}</a>
+                {i.mobile && <a href={`tel:${i.mobile.replace(/[^0-9+]/g, '')}`}>{i.mobile}</a>}
+                {i.email && <a href={`mailto:${i.email}`}>{i.email}</a>}
                 <span className="ann-chip">{REASON_LABELS[i.reason] || i.reason}</span>
                 <span className="ann-admin-date">{formatDate(i.created_at)}</span>
                 {i.status === 'handled' ? (

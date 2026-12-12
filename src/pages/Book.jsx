@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api.js'
 import { branchBadges } from './Branches.jsx'
 import { shortBranchName } from '../data/branches.js'
 import { CheckCircleIcon } from '../components/Icons.jsx'
 import Pager from '../components/Pager.jsx'
+import ContactFields from '../components/ContactFields.jsx'
+import { contactProblem, normalizeMobile } from '../contact.js'
 import FooterPage from '../components/FooterPage.jsx'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -77,13 +79,19 @@ function AvailabilityCalendar({ cursor, onCursor, days, selected, onSelect, load
   )
 }
 
+const STEPS = ['Branch', 'Service', 'Date & details', 'Review']
+
+const longDate = (d) =>
+  new Date(`${d}T00:00:00`).toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
+
 export default function Book() {
   const [params] = useSearchParams()
   const [branches, setBranches] = useState([])
   const [services, setServices] = useState([])
   const [error, setError] = useState('')
 
-  const [branchId, setBranchId] = useState(params.get('branch') ? Number(params.get('branch')) : null)
+  const presetBranch = params.get('branch') ? Number(params.get('branch')) : null
+  const [branchId, setBranchId] = useState(presetBranch)
   const [serviceId, setServiceId] = useState(null)
   const [date, setDate] = useState(null)
   const [cursor, setCursor] = useState(() => {
@@ -95,8 +103,15 @@ export default function Book() {
   const [slots, setSlots] = useState(null)
   const [time, setTime] = useState(null)
   const [form, setForm] = useState({ patient_name: '', phone: '', email: '', philhealth_no: '', notes: '' })
+  const [contactMethod, setContactMethod] = useState('mobile')
   const [submitting, setSubmitting] = useState(false)
   const [confirmation, setConfirmation] = useState(null)
+
+  /* The patient moves between steps with Back / Next; choices made on earlier
+     steps are kept. Coming from a branch's "Book here" link skips step 1. */
+  const [step, setStep] = useState(presetBranch ? 2 : 1)
+  const topRef = useRef(null)
+  const firstRender = useRef(true)
 
   useEffect(() => {
     Promise.all([api.get('/branches'), api.get('/services')])
@@ -122,7 +137,6 @@ export default function Book() {
   // load slots whenever branch/date changes
   useEffect(() => {
     setSlots(null)
-    setTime(null)
     if (!branchId || !date) return
     api
       .get(`/branches/${branchId}/slots?date=${date}`)
@@ -130,12 +144,50 @@ export default function Book() {
       .catch((e) => setError(e.message))
   }, [branchId, date])
 
+  /* Each step starts at the top of the form, and focus moves to its heading
+     so screen readers announce the new step. */
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false
+      return
+    }
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    topRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+    document.getElementById('book-step-title')?.focus({ preventScroll: true })
+  }, [step])
+
   const branch = useMemo(() => branches.find((b) => b.id === branchId), [branches, branchId])
   const service = useMemo(() => services.find((s) => s.id === serviceId), [services, serviceId])
-  const step = !branchId ? 1 : !serviceId ? 2 : !time ? 3 : 4
 
-  async function submit(e) {
-    e.preventDefault()
+  /* The date and time belong to a branch's schedule: a different branch
+     clears them. The chosen service and the patient's details stay. */
+  function chooseBranch(id) {
+    if (id !== branchId) {
+      setDate(null)
+      setTime(null)
+    }
+    setBranchId(id)
+  }
+
+  function chooseDate(d) {
+    if (d !== date) setTime(null)
+    setDate(d)
+  }
+
+  const update = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }))
+
+  /* Why Next is disabled on the current step (null = the step is complete). */
+  const blocker =
+    step === 1 ? (!branchId ? 'Choose a branch to continue.' : null)
+    : step === 2 ? (!serviceId ? 'Choose a service to continue.' : null)
+    : step === 3
+      ? !date ? 'Pick a date on the calendar.'
+        : !time ? 'Pick a time.'
+        : !form.patient_name.trim() ? 'Enter your full name.'
+        : contactProblem({ method: contactMethod, ...form })
+    : null
+
+  async function submit() {
     setSubmitting(true)
     setError('')
     try {
@@ -145,12 +197,17 @@ export default function Book() {
         booking_date: date,
         booking_time: time,
         ...form,
+        patient_name: form.patient_name.trim(),
+        phone: normalizeMobile(form.phone),
+        email: form.email.trim(),
       })
       setConfirmation(result)
     } catch (err) {
       setError(err.message)
+      // Someone else took the time while the patient was reviewing: pick again.
       if (err.message.includes('slot')) {
         setTime(null)
+        setStep(3)
         api.get(`/branches/${branchId}/slots?date=${date}`).then(setSlots).catch(() => {})
       }
     } finally {
@@ -190,178 +247,252 @@ export default function Book() {
     )
   }
 
+  /* What has been chosen so far, shown on steps 2 and 3 (step 4 lists it all). */
+  const chosen = (
+    <dl className="book-chosen">
+      {branch && (
+        <div>
+          <dt>Branch</dt>
+          <dd>{shortBranchName(branch.name)}</dd>
+        </div>
+      )}
+      {step > 2 && service && (
+        <div>
+          <dt>Service</dt>
+          <dd>{service.name}</dd>
+        </div>
+      )}
+    </dl>
+  )
+
+  const stepTitles = {
+    1: 'Choose a branch',
+    2: 'Choose a service',
+    3: 'Pick a date and time, then add your details',
+    4: 'Review your booking',
+  }
+
   const wizardPage = (
-    <div className="hp-section book-page">
+    <div className="hp-section book-page" ref={topRef}>
       <span className="section-eyebrow">Appointments</span>
       <h2>Book an Appointment</h2>
-      <p className="section-sub">
-        Choose your preferred branch, service, and time — instant confirmation with a reference number.
-      </p>
-      <div className="steps">
-        {['Branch', 'Service', 'Date & Time', 'Your Details'].map((label, i) => (
-          <span
+
+      <ol className="steps" aria-label="Booking steps">
+        {STEPS.map((label, i) => (
+          <li
             key={label}
             data-num={i + 1}
             className={`step ${step === i + 1 ? 'current' : step > i + 1 ? 'done' : ''}`}
+            aria-current={step === i + 1 ? 'step' : undefined}
           >
             {label}
-          </span>
+          </li>
         ))}
-      </div>
+      </ol>
 
-      {error && <p className="error-box">{error}</p>}
+      <div className="book-step">
+        <p className="book-step-count">Step {step} of {STEPS.length}</p>
+        <h3 id="book-step-title" className="book-step-title" tabIndex={-1}>
+          {stepTitles[step]}
+        </h3>
 
-      {/* Step 1: branch */}
-      {step === 1 && (
-        <div className="branch-grid">
-          {branches.map((b) => (
-            <button key={b.id} type="button" className="branch-card selectable" onClick={() => setBranchId(b.id)}>
-              <div className="branch-badges">
-                {branchBadges(b.target_client).map((badge) => (
-                  <span key={badge.label} className={`badge ${badge.cls}`}>{badge.label}</span>
-                ))}
-              </div>
-              <h3 title={b.name}>{shortBranchName(b.name)}</h3>
-              <p className="branch-loc">{b.city}, {b.province}</p>
-            </button>
-          ))}
-          {branches.length === 0 && !error && <p className="muted center">Loading branches…</p>}
-        </div>
-      )}
+        {(step === 2 || step === 3) && chosen}
 
-      {/* Step 2: service */}
-      {step === 2 && (
-        <>
-          <p className="picked">
-            Branch: <strong>{branch?.name}</strong>{' '}
-            <button className="link-btn" onClick={() => setBranchId(null)}>change</button>
-          </p>
-          <div className="services-grid">
-            {services.map((s) => (
-              <button key={s.id} type="button" className="service-card selectable" onClick={() => setServiceId(s.id)}>
-                <h3>{s.name}</h3>
-                <p>{s.description}</p>
-                <p className="muted">{s.duration_min} minutes</p>
-              </button>
-            ))}
-          </div>
-        </>
-      )}
+        {error && <p className="error-box" role="alert">{error}</p>}
 
-      {/* Step 3: date & slot */}
-      {step === 3 && (
-        <>
-          <p className="picked">
-            <strong>{branch?.name}</strong> · {service?.name}{' '}
-            <button className="link-btn" onClick={() => setServiceId(null)}>change</button>
-          </p>
-          <div className="date-time-layout">
-            <AvailabilityCalendar
-              cursor={cursor}
-              onCursor={setCursor}
-              days={avail?.days}
-              selected={date}
-              onSelect={setDate}
-              loading={availLoading}
-            />
-
-            <div className="slot-pane">
-              {!date && (
-                <p className="muted slot-hint">
-                  Pick an available date on the calendar to see its time slots.
-                </p>
-              )}
-              {date && !slots && <p className="muted slot-hint">Checking {date}…</p>}
-              {date && slots && !slots.open && (
-                <p className="error-box">This branch is closed on that date — try another day.</p>
-              )}
-              {date && slots?.open && (
-                <>
-                  <p className="slot-pane-title">
-                    {new Date(`${date}T00:00:00`).toLocaleDateString('en-PH', {
-                      weekday: 'long',
-                      month: 'long',
-                      day: 'numeric',
-                    })}
-                  </p>
-                  {slots.sessions?.length > 0 && (
-                    <div className="session-chips">
-                      {slots.sessions.map((s) => (
-                        <span key={s.id} className={`session-chip ${s.remaining === 0 ? 'is-full' : ''}`}>
-                          <strong>{s.start_time}–{s.end_time}</strong>
-                          {s.note && <em>{s.note}</em>}
-                          <span>{s.remaining === 0 ? 'Full' : `${s.remaining} of ${s.max_patients} left`}</span>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  <div className="slot-grid">
-                    {slots.slots.map((s) => (
-                      <button
-                        key={s.time}
-                        type="button"
-                        className="slot"
-                        disabled={!s.available}
-                        onClick={() => setTime(s.time)}
-                      >
-                        {s.time}
-                      </button>
+        {/* Step 1: branch */}
+        {step === 1 && (
+          <div className="branch-grid">
+            {branches.map((b) => {
+              const selected = b.id === branchId
+              return (
+                <button
+                  key={b.id}
+                  type="button"
+                  className={`branch-card selectable ${selected ? 'is-selected' : ''}`}
+                  aria-pressed={selected}
+                  onClick={() => chooseBranch(b.id)}
+                >
+                  {selected && <CheckCircleIcon size={22} className="selectable-check" />}
+                  <div className="branch-badges">
+                    {branchBadges(b.target_client).map((badge) => (
+                      <span key={badge.label} className={`badge ${badge.cls}`}>{badge.label}</span>
                     ))}
                   </div>
-                </>
-              )}
-            </div>
+                  <h3 title={b.name}>{shortBranchName(b.name)}</h3>
+                  <p className="branch-loc">{b.city}, {b.province}</p>
+                </button>
+              )
+            })}
+            {branches.length === 0 && !error && <p className="muted center">Loading branches…</p>}
           </div>
-        </>
-      )}
+        )}
 
-      {/* Step 4: details */}
-      {step === 4 && (
-        <>
-          <p className="picked">
-            <strong>{branch?.name}</strong> · {service?.name} · {date} at {time}{' '}
-            <button className="link-btn" onClick={() => setTime(null)}>change</button>
-          </p>
-          <form className="form-card" onSubmit={submit}>
-            <label>
-              Full name *
-              <input
-                required
-                value={form.patient_name}
-                onChange={(e) => setForm({ ...form, patient_name: e.target.value })}
+        {/* Step 2: service */}
+        {step === 2 && (
+          <div className="services-grid">
+            {services.map((s) => {
+              const selected = s.id === serviceId
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  className={`service-card selectable ${selected ? 'is-selected' : ''}`}
+                  aria-pressed={selected}
+                  onClick={() => setServiceId(s.id)}
+                >
+                  {selected && <CheckCircleIcon size={22} className="selectable-check" />}
+                  <h3>{s.name}</h3>
+                  <p>{s.description}</p>
+                  <p className="muted">{s.duration_min} minutes</p>
+                </button>
+              )
+            })}
+          </div>
+        )}
+
+        {/* Step 3: date, time and the patient's details */}
+        {step === 3 && (
+          <>
+            <div className="date-time-layout">
+              <AvailabilityCalendar
+                cursor={cursor}
+                onCursor={setCursor}
+                days={avail?.days}
+                selected={date}
+                onSelect={chooseDate}
+                loading={availLoading}
               />
-            </label>
-            <label>
-              Mobile number *
-              <input
-                required
-                type="tel"
-                placeholder="09XX XXX XXXX"
-                value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+
+              <div className="slot-pane">
+                {!date && (
+                  <p className="muted slot-hint">
+                    Pick an available date on the calendar to see its time slots.
+                  </p>
+                )}
+                {date && !slots && <p className="muted slot-hint">Checking {date}…</p>}
+                {date && slots && !slots.open && (
+                  <p className="error-box">This branch is closed on that date — try another day.</p>
+                )}
+                {date && slots?.open && (
+                  <>
+                    <p className="slot-pane-title">{longDate(date)}</p>
+                    {slots.sessions?.length > 0 && (
+                      <div className="session-chips">
+                        {slots.sessions.map((s) => (
+                          <span key={s.id} className={`session-chip ${s.remaining === 0 ? 'is-full' : ''}`}>
+                            <strong>{s.start_time}–{s.end_time}</strong>
+                            {s.note && <em>{s.note}</em>}
+                            <span>{s.remaining === 0 ? 'Full' : `${s.remaining} of ${s.max_patients} left`}</span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <div className="slot-grid" role="group" aria-label="Available times">
+                      {slots.slots.map((s) => (
+                        <button
+                          key={s.time}
+                          type="button"
+                          className={`slot ${time === s.time ? 'is-selected' : ''}`}
+                          aria-pressed={time === s.time}
+                          disabled={!s.available}
+                          onClick={() => setTime(s.time)}
+                        >
+                          {s.time}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="form-card book-details">
+              <h3>Your details</h3>
+              <label>
+                Full name *
+                <input required autoComplete="name" value={form.patient_name} onChange={update('patient_name')} />
+              </label>
+              <ContactFields
+                method={contactMethod}
+                onMethod={setContactMethod}
+                phone={form.phone}
+                onPhone={(v) => setForm((f) => ({ ...f, phone: v }))}
+                email={form.email}
+                onEmail={(v) => setForm((f) => ({ ...f, email: v }))}
               />
-            </label>
-            <label>
-              Email (optional)
-              <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-            </label>
-            <label>
-              PhilHealth number (optional)
-              <input
-                value={form.philhealth_no}
-                onChange={(e) => setForm({ ...form, philhealth_no: e.target.value })}
-              />
-            </label>
-            <label>
-              Notes for the clinic (optional)
-              <textarea rows="3" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
-            </label>
-            <button type="submit" className="btn btn-primary" disabled={submitting}>
-              {submitting ? 'Booking…' : 'Confirm Booking'}
+              <label>
+                PhilHealth number (optional)
+                <input value={form.philhealth_no} onChange={update('philhealth_no')} />
+              </label>
+              <label>
+                Notes for the clinic (optional)
+                <textarea rows="3" value={form.notes} onChange={update('notes')} />
+              </label>
+            </div>
+          </>
+        )}
+
+        {/* Step 4: review */}
+        {step === 4 && (
+          <div className="form-card book-review">
+            <dl className="review-list">
+              {[
+                ['Branch', branch?.name, 1],
+                ['Service', service?.name, 2],
+                ['Date', date && longDate(date), 3],
+                ['Time', time, 3],
+                ['Full name', form.patient_name, 3],
+                ['Contact us by', contactMethod === 'email' ? 'Email' : 'Mobile number', 3],
+                ['Mobile number', form.phone ? normalizeMobile(form.phone) : '—', 3],
+                ['Email', form.email || '—', 3],
+                ['PhilHealth number', form.philhealth_no || '—', 3],
+                ['Notes', form.notes || '—', 3],
+              ].map(([label, value, editStep]) => (
+                <div key={label} className="review-row">
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                  <button type="button" className="link-btn" onClick={() => setStep(editStep)}>
+                    Change<span className="visually-hidden"> {label.toLowerCase()}</span>
+                  </button>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
+
+        <div className="wizard-nav">
+          {step > 1 ? (
+            <button type="button" className="btn btn-secondary" onClick={() => setStep(step - 1)}>
+              ‹ Back
             </button>
-          </form>
-        </>
-      )}
+          ) : (
+            <span />
+          )}
+          <div className="wizard-next">
+            {blocker && (
+              <p className="wizard-hint" id="wizard-hint">
+                {blocker}
+              </p>
+            )}
+            {step < 4 ? (
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={!!blocker}
+                aria-describedby={blocker ? 'wizard-hint' : undefined}
+                onClick={() => setStep(step + 1)}
+              >
+                Next ›
+              </button>
+            ) : (
+              <button type="button" className="btn btn-primary" disabled={submitting} onClick={submit}>
+                {submitting ? 'Booking…' : 'Confirm Booking'}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   )
 

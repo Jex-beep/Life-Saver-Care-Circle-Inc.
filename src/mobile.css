@@ -687,14 +687,55 @@
 
   /* ---------- Booking ---------- */
 
-  .steps {
-    margin-bottom: 28px;
+  .wizard-nav {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .wizard-next {
+    flex-direction: column;
+    align-items: stretch;
+    margin-left: 0;
+  }
+
+  .wizard-nav .btn {
+    width: 100%;
+    min-height: 54px;
+  }
+
+  .wizard-hint {
+    text-align: center;
+  }
+
+  .book-step-title {
+    font-size: 21px;
+  }
+
+  .review-row {
+    grid-template-columns: 1fr auto;
+  }
+
+  .review-row dd {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
 
   .date-time-layout {
     display: block;
   }
+  /* 46px tall tap targets, but widths follow the screen (a square
+     46px cell made the calendar wider than a 375px phone) */
+  .cal {
+    padding: 14px;
+  }
 
+  .cal-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+
+    aspect-ratio: auto;
   .cal {
     margin-bottom: 20px;
   }

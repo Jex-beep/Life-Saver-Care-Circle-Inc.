@@ -11,7 +11,7 @@ export default function Ask() {
       <h2>Any concerns?</h2>
       <p className="section-sub">
         Ask about a clinic visit, Yakap, a medicine, or the nearest branch. The care desk reads every request
-        and will call or text you back.
+        and will get back to you by text, call or email.
       </p>
       <AskForm />
     </div>

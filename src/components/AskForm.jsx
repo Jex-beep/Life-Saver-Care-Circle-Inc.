@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { STATIC_MODE } from '../config.js'
 import { api } from '../api.js'
+import ContactFields from './ContactFields.jsx'
+import { contactProblem, normalizeMobile } from '../contact.js'
 
 const REASONS = [
   { id: 'book', label: 'Book a clinic visit' },
@@ -13,9 +15,14 @@ const REASONS = [
 /* The "Send a request" form (POST /inquiries). Lives on the Ask us page;
    staff read the requests under Admin → Inquiries. */
 export default function AskForm() {
-  const [form, setForm] = useState({ name: '', mobile: '', reason: 'book', message: '' })
+  const [form, setForm] = useState({ name: '', mobile: '', email: '', reason: 'book', message: '' })
+  const [contactMethod, setContactMethod] = useState('mobile')
+  const [sentCount, setSentCount] = useState(0)
   const [status, setStatus] = useState('idle') // idle | sending | sent | error
   const [errorText, setErrorText] = useState('')
+  const problem = !form.name.trim()
+    ? 'Enter your full name.'
+    : contactProblem({ method: contactMethod, phone: form.mobile, email: form.email })
 
   function update(field, value) {
     setForm((f) => ({ ...f, [field]: value }))
@@ -24,11 +31,18 @@ export default function AskForm() {
   async function handleSubmit(e) {
     e.preventDefault()
     if (STATIC_MODE) return
+    if (problem) return
     setStatus('sending')
     try {
-      await api.post('/inquiries', form)
+      await api.post('/inquiries', {
+        ...form,
+        name: form.name.trim(),
+        mobile: normalizeMobile(form.mobile),
+        email: form.email.trim(),
+      })
       setStatus('sent')
-      setForm({ name: '', mobile: '', reason: 'book', message: '' })
+      setForm({ name: '', mobile: '', email: '', reason: 'book', message: '' })
+      setSentCount((n) => n + 1) // fresh contact fields, no leftover errors
     } catch (err) {
       /* The API explains what to fix (bad number, too many sends); show that,
          but not the developer hints api.js uses when the server is down. */
@@ -43,7 +57,7 @@ export default function AskForm() {
       <div className="cm-form-head">
         <div>
           <h2>Send a request</h2>
-          <p>Questions about appointments, medicines, or a branch? Leave your number and our care desk will call or text you back.</p>
+          <p>Questions about appointments, medicines, or a branch? Leave your mobile number or email and our care desk will get back to you.</p>
         </div>
       </div>
 
@@ -59,17 +73,17 @@ export default function AskForm() {
               required
             />
           </label>
-          <label>
-            Mobile number
-            <input
-              type="tel"
-              placeholder="09XX XXX XXXX"
-              value={form.mobile}
-              onChange={(e) => update('mobile', e.target.value)}
-              required
-            />
-          </label>
         </div>
+
+        <ContactFields
+          key={sentCount}
+          method={contactMethod}
+          onMethod={setContactMethod}
+          phone={form.mobile}
+          onPhone={(v) => update('mobile', v)}
+          email={form.email}
+          onEmail={(v) => update('email', v)}
+        />
 
         <fieldset className="cm-reason">
           <legend>Reason for contacting</legend>
@@ -110,7 +124,17 @@ export default function AskForm() {
         )}
 
         <div className="cm-form-actions">
-          <button type="submit" className="btn btn-primary" disabled={status === 'sending'}>
+          {problem && !STATIC_MODE && (
+            <p className="wizard-hint" id="ask-hint">
+              {problem}
+            </p>
+          )}
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={status === 'sending' || (!STATIC_MODE && !!problem)}
+            aria-describedby={problem ? 'ask-hint' : undefined}
+          >
             {status === 'sending' ? 'Sending…' : 'Send request'}
           </button>
           {STATIC_MODE ? (

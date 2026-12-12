@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { db } from '../db.js'
+import { checkContact } from '../contact.js'
 import { makeReference, buildSlots, localDateStr, timeToMinutes, minutesToTime } from '../helpers.js'
 
 const router = Router()
@@ -229,9 +230,11 @@ router.get('/branches/:id/slots', async (req, res) => {
 router.post('/bookings', async (req, res) => {
   const { branch_id, service_id, booking_date, booking_time, patient_name, phone, email, philhealth_no, notes } =
     req.body || {}
-  if (!branch_id || !service_id || !booking_date || !booking_time || !patient_name || !phone) {
+  if (!branch_id || !service_id || !booking_date || !booking_time || !String(patient_name || '').trim()) {
     return res.status(400).json({ error: 'Missing required booking details' })
   }
+  const contact = checkContact({ phone, email })
+  if (contact.error) return res.status(400).json({ error: contact.error })
 
   const weekday = new Date(`${booking_date}T00:00:00`).getDay()
 
@@ -280,7 +283,7 @@ router.post('/bookings', async (req, res) => {
         (reference, branch_id, service_id, booking_date, booking_time, patient_name, phone, email, philhealth_no, notes, status)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'confirmed')
        RETURNING reference, booking_date, booking_time, status`,
-      [reference, branch_id, service_id, booking_date, booking_time, patient_name, phone, email || '', philhealth_no || '', notes || '']
+      [reference, branch_id, service_id, booking_date, booking_time, String(patient_name).trim(), contact.phone, contact.email, philhealth_no || '', notes || '']
     )
     res.status(201).json(rows[0])
   } catch (err) {
@@ -294,24 +297,40 @@ const INQUIRY_REASONS = ['book', 'yakap', 'order', 'branch', 'other']
 
 router.post('/inquiries', async (req, res) => {
   const name = String(req.body?.name || '').trim()
-  const mobile = String(req.body?.mobile || '').trim()
+  const contact = checkContact({ phone: req.body?.mobile, email: req.body?.email })
   const message = String(req.body?.message || '').trim()
   const reason = INQUIRY_REASONS.includes(req.body?.reason) ? req.body.reason : 'other'
 
-  if (!name || !mobile) return res.status(400).json({ error: 'Please enter your name and mobile number' })
+  if (!name) return res.status(400).json({ error: 'Please enter your name' })
   if (name.length > 120) return res.status(400).json({ error: 'Name is too long' })
-  if (!/^[0-9+()\-\s]{7,20}$/.test(mobile)) return res.status(400).json({ error: 'Please enter a valid mobile number' })
+  if (contact.error) return res.status(400).json({ error: contact.error })
   if (message.length > 2000) return res.status(400).json({ error: 'Message is too long (2,000 characters max)' })
 
   try {
     const { rows } = await db.query(
-      `INSERT INTO inquiries (name, mobile, reason, message)
-       VALUES ($1, $2, $3, $4)
+      `INSERT INTO inquiries (name, mobile, email, reason, message)
+       VALUES ($1, $2, $3, $4, $5)
        RETURNING id, created_at`,
-      [name, mobile, reason, message]
+      [name, contact.phone, contact.email, reason, message]
     )
     res.status(201).json(rows[0])
   } catch (err) {
+    // inquiries.email comes with migration 007; until it is run, keep mobile requests working
+    if (err.code === '42703') {
+      if (!contact.phone) {
+        return res.status(503).json({ error: 'Requests by email are not open yet. Please give a mobile number for now.' })
+      }
+      try {
+        const { rows } = await db.query(
+          `INSERT INTO inquiries (name, mobile, reason, message) VALUES ($1, $2, $3, $4) RETURNING id, created_at`,
+          [name, contact.phone, reason, message]
+        )
+        return res.status(201).json(rows[0])
+      } catch (retryErr) {
+        console.error('[inquiries]', retryErr.message)
+        return res.status(500).json({ error: 'Could not send your request. Please call the care desk.' })
+      }
+    }
     console.error('[inquiries]', err.message)
     res.status(500).json({ error: 'Could not send your request. Please call the care desk.' })
   }
@@ -529,9 +548,11 @@ router.get('/pharmacies', async (_req, res) => {
 router.post('/orders', async (req, res) => {
   const { branch_id, customer_name, phone, email, philhealth_no, notes, items, payment_method, payment_ref } =
     req.body || {}
-  if (!branch_id || !customer_name || !phone || !Array.isArray(items) || items.length === 0) {
+  if (!branch_id || !String(customer_name || '').trim() || !Array.isArray(items) || items.length === 0) {
     return res.status(400).json({ error: 'Missing required order details' })
   }
+  const contact = checkContact({ phone, email })
+  if (contact.error) return res.status(400).json({ error: contact.error })
 
   try {
     // Recompute total from the database so client-side prices can't be tampered with
@@ -602,9 +623,9 @@ router.post('/orders', async (req, res) => {
       [
         reference,
         branch_id,
-        customer_name,
-        phone,
-        email || '',
+        String(customer_name).trim(),
+        contact.phone,
+        contact.email,
         philhealth_no || '',
         notes || '',
         JSON.stringify(priced),

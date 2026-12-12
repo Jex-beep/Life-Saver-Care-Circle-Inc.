@@ -1843,8 +1843,11 @@ code {
 .steps {
   display: flex;
   justify-content: center;
+  width: 100%;
   max-width: 640px;
-  margin: 0 auto 48px;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
 }
 
 .step {
@@ -1921,6 +1924,248 @@ code {
   margin-bottom: 24px;
 }
 
+/* ---------- Step-by-step booking ---------- */
+
+.book-step {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  text-align: left;
+}
+
+/* flex children default to min-width:auto; let wide content (the calendar)
+   shrink to the screen instead of pushing past it */
+.book-step > * {
+  min-width: 0;
+}
+
+.book-step-count {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.book-step-title {
+  margin: -12px 0 0;
+  font-size: 24px;
+  color: var(--text-h);
+}
+
+.book-step-title:focus {
+  outline: none;
+}
+
+/* What the patient has chosen so far */
+.book-chosen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+}
+
+.book-chosen > div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-border);
+}
+
+.book-chosen dt {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--accent);
+}
+
+.book-chosen dd {
+  margin: 0;
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+/* The chosen branch / service card: accent border, tinted, with a tick */
+.selectable {
+  position: relative;
+}
+
+.selectable.is-selected,
+.selectable.is-selected:hover {
+  border: 2px solid var(--accent);
+  background: var(--accent-bg);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.selectable-check {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  color: var(--accent);
+}
+
+.selectable:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.book-details {
+  max-width: 720px;
+  width: 100%;
+}
+
+.book-review {
+  max-width: 720px;
+  width: 100%;
+}
+
+.review-list {
+  margin: 0;
+}
+
+.review-row {
+  display: grid;
+  grid-template-columns: 170px 1fr auto;
+  gap: 12px;
+  align-items: baseline;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.review-row:last-child {
+  border-bottom: 0;
+}
+
+.review-row dt {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.review-row dd {
+  margin: 0;
+  font-weight: 700;
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+}
+
+/* Back on the left, Next (and why it is not ready yet) on the right */
+.wizard-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.wizard-next {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
+}
+
+.wizard-hint {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--warm-strong);
+}
+
+/* ---------- Contact choice and field errors (booking, checkout, Ask us) ---------- */
+
+.contact-choice {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.contact-choice legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--text-h);
+}
+
+.contact-options {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.form-card .contact-option,
+.cm-form .contact-option {
+  flex: 1 1 160px;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg, #fff);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.form-card .contact-option.is-active,
+.cm-form .contact-option.is-active {
+  border: 2px solid var(--accent);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.contact-option input {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.contact-option:has(input:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.has-error input,
+.has-error textarea,
+.form-card .has-error input,
+.cm-form .has-error input {
+  border-color: #c62828;
+  border-width: 2px;
+}
+
+.field-error {
+  font-size: 14px;
+  font-weight: 600;
+  color: #c62828;
+}
+
+.field-error::before {
+  content: '\26A0\FE0E  ';
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .service-card.selectable {
   cursor: pointer;
   font: inherit;
@@ -1949,9 +2194,15 @@ code {
   transition: background-color var(--transition), color var(--transition);
 }
 
-.slot:hover:not(:disabled) {
+.slot:hover:not(:disabled),
+.slot.is-selected {
   background: var(--accent);
+  border-color: var(--accent);
   color: #fff;
+}
+
+.slot.is-selected {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
 }
 
 .slot:disabled {

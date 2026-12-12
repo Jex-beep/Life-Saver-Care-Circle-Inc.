@@ -465,6 +465,33 @@ router.get('/products', async (req, res) => {
   )
 })
 
+/* ---------- Most ordered medicines ----------
+   For the "Most ordered" row on the pharmacy page. Counts boxes ordered over
+   the last 180 days (cancelled orders excluded) and returns only the medicine
+   ids, most ordered first, so no sales figures leave the server. An empty
+   list just hides the row. */
+
+router.get('/products/most-ordered', async (req, res) => {
+  const limit = Math.min(12, Math.max(1, Number(req.query.limit) || 8))
+  try {
+    const { rows } = await db.query(
+      `SELECT p.id
+       FROM orders o
+       CROSS JOIN LATERAL jsonb_array_elements(o.items) AS item
+       JOIN products p ON p.id = (item->>'product_id')::bigint AND p.is_active = true
+       WHERE o.status <> 'cancelled'
+         AND o.created_at > now() - interval '180 days'
+       GROUP BY p.id
+       ORDER BY SUM(GREATEST(1, COALESCE((item->>'qty')::numeric, 1))) DESC, p.id
+       LIMIT $1`,
+      [limit]
+    )
+    res.json(rows.map((r) => ({ id: Number(r.id) })))
+  } catch {
+    res.json([])
+  }
+})
+
 /* ---------- Pharmacy branches with payment info (for checkout) ---------- */
 
 router.get('/pharmacies', async (_req, res) => {

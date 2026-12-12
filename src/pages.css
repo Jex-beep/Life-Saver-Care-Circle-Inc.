@@ -2474,6 +2474,24 @@ code {
   border-color: rgba(22, 163, 74, 0.35);
 }
 
+.status-pill.status-pending {
+  background: rgba(217, 119, 6, 0.1);
+  color: #b45309;
+  border-color: rgba(217, 119, 6, 0.35);
+}
+
+.track-note,
+.confirm-note {
+  max-width: 46ch;
+  margin: 0 auto 12px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.confirm-note {
+  margin: 16px auto 24px;
+}
+
 .status-pill.status-cancelled,
 .status-pill.status-no_show {
   background: rgba(198, 40, 64, 0.08);

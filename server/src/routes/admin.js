@@ -98,16 +98,25 @@ router.get('/summary', async (req, res) => {
       verifySql += ` AND branch_id = $${verifyParams.length}`
     }
 
-    const [bookingsResult, ordersResult, verifyResult] = await Promise.all([
+    const pendingParams = [today]
+    let pendingSql = `SELECT COUNT(*) FROM bookings WHERE status = 'pending' AND booking_date >= $1`
+    if (branchId) {
+      pendingParams.push(branchId)
+      pendingSql += ` AND branch_id = ${pendingParams.length}`
+    }
+
+    const [bookingsResult, ordersResult, verifyResult, pendingResult] = await Promise.all([
       db.query(bookingsSql, bookingsParams),
       db.query(ordersSql, ordersParams),
       db.query(verifySql, verifyParams),
+      db.query(pendingSql, pendingParams),
     ])
 
     res.json({
       todayBookings: Number(bookingsResult.rows[0].count) || 0,
       openOrders: Number(ordersResult.rows[0].count) || 0,
       paymentsToVerify: Number(verifyResult.rows[0].count) || 0,
+      pendingBookings: Number(pendingResult.rows[0].count) || 0,
     })
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -157,20 +166,37 @@ router.get('/bookings', async (req, res) => {
   }
 })
 
+/* Which status a booking may move to, from which: a pending booking is
+   confirmed or cancelled; only a confirmed one is completed or a no-show. */
+const BOOKING_MOVES = {
+  confirmed: ['pending'],
+  cancelled: ['pending', 'confirmed'],
+  completed: ['confirmed'],
+  no_show: ['confirmed'],
+}
+
 router.patch('/bookings/:id', async (req, res) => {
-  const allowed = ['confirmed', 'completed', 'cancelled', 'no_show']
-  if (!allowed.includes(req.body?.status)) return res.status(400).json({ error: 'Invalid status' })
+  const from = BOOKING_MOVES[req.body?.status]
+  if (!from) return res.status(400).json({ error: 'Invalid status' })
 
   try {
-    const params = [req.body.status, Number(req.params.id)]
-    let sql = `UPDATE bookings SET status = $1 WHERE id = $2`
+    const params = [req.body.status, Number(req.params.id), from]
+    let sql = `UPDATE bookings SET status = $1 WHERE id = $2 AND status = ANY($3)`
     if (req.admin.role !== 'super') {
       params.push(req.admin.branch_id)
       sql += ` AND branch_id = $${params.length}`
     }
     sql += ` RETURNING id, status`
     const { rows } = await db.query(sql, params)
-    if (rows.length === 0) return res.status(404).json({ error: 'Booking not found for your branch' })
+    if (rows.length === 0) {
+      const scope = req.admin.role !== 'super' ? ' AND branch_id = $2' : ''
+      const { rows: found } = await db.query(
+        `SELECT status FROM bookings WHERE id = $1${scope}`,
+        req.admin.role !== 'super' ? [Number(req.params.id), req.admin.branch_id] : [Number(req.params.id)]
+      )
+      if (found.length === 0) return res.status(404).json({ error: 'Booking not found for your branch' })
+      return res.status(409).json({ error: `This booking is already ${found[0].status.replace('_', '-')} and can't be changed that way. Refresh the list.` })
+    }
     res.json(rows[0])
   } catch (err) {
     res.status(500).json({ error: err.message })

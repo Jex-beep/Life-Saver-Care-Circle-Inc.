@@ -346,7 +346,8 @@
 
 .adm-kpis {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  /* four cards: one row on wide screens, two by two on narrower ones */
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 16px;
 }
 
@@ -394,6 +395,7 @@
 
 .adm-kpi-link {
   margin-left: auto;
+  white-space: nowrap;
   font-size: 13px;
   font-weight: 700;
   color: var(--accent);
@@ -780,7 +782,7 @@
 
 .pill-confirmed, .pill-placed  { background: var(--accent-bg); color: var(--accent-strong); }
 .pill-completed, .pill-paid, .pill-ready { background: rgba(34, 165, 92, 0.12); color: #15803d; }
-.pill-preparing, .pill-for_verification { background: rgba(217, 119, 6, 0.14); color: #b45309; }
+.pill-preparing, .pill-for_verification, .pill-pending { background: rgba(217, 119, 6, 0.14); color: #b45309; }
 .pill-cancelled, .pill-no_show, .pill-unpaid { background: rgba(198, 40, 64, 0.1); color: var(--danger); }
 
 .row-actions {

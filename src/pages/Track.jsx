@@ -1,23 +1,45 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { api, peso } from '../api.js'
 import Pager from '../components/Pager.jsx'
 import FooterPage from '../components/FooterPage.jsx'
 
 const STATUS_LABELS = {
+  pending: 'Waiting for branch confirmation',
   confirmed: 'Confirmed',
   completed: 'Completed',
   cancelled: 'Cancelled',
   no_show: 'Marked as no-show',
-  placed: 'Order received',
+  placed: 'Received',
   preparing: 'Being prepared',
   ready: 'Ready for pickup',
 }
 
+/* What the patient should know about each booking status. */
+function bookingNote(result) {
+  if (result.status === 'pending') {
+    return "The branch hasn't confirmed this visit yet. If it isn't confirmed by the end of the day before, it is cancelled automatically."
+  }
+  if (result.status === 'confirmed') return 'The branch has confirmed your visit. Please arrive a few minutes early.'
+  if (result.status === 'cancelled' && result.cancel_reason === 'not_confirmed') {
+    return "The branch couldn't confirm this visit in time, so it was cancelled and the slot was released. You can book again or call the branch."
+  }
+  return null
+}
+
 export default function Track() {
-  const [ref, setRef] = useState('')
+  const [params] = useSearchParams()
+  const [ref, setRef] = useState(() => (params.get('ref') || '').toUpperCase())
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+
+  // arriving from "Check its status" after booking: look it up straight away
+  useEffect(() => {
+    const preset = (params.get('ref') || '').trim().toUpperCase()
+    if (!preset) return
+    api.get(`/track/${encodeURIComponent(preset)}`).then(setResult).catch((err) => setError(err.message))
+  }, [params])
 
   async function lookup(e) {
     e.preventDefault()
@@ -59,6 +81,7 @@ export default function Track() {
         <div className="confirm-card">
           <h3>Booking {result.reference}</h3>
           <p className={`status-pill status-${result.status}`}>{STATUS_LABELS[result.status] || result.status}</p>
+          {bookingNote(result) && <p className="track-note">{bookingNote(result)}</p>}
           <div className="confirm-details">
             <p><strong>{result.branches?.name}</strong> ({result.branches?.city})</p>
             <p>{result.services?.name}</p>

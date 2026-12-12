@@ -225,7 +225,7 @@ router.get('/branches/:id/slots', async (req, res) => {
   }
 })
 
-/* ---------- Create booking (instant confirmation) ---------- */
+/* ---------- Create booking (waits for the branch to confirm) ---------- */
 
 router.post('/bookings', async (req, res) => {
   const { branch_id, service_id, booking_date, booking_time, patient_name, phone, email, philhealth_no, notes } =
@@ -281,7 +281,7 @@ router.post('/bookings', async (req, res) => {
     const { rows } = await db.query(
       `INSERT INTO bookings
         (reference, branch_id, service_id, booking_date, booking_time, patient_name, phone, email, philhealth_no, notes, status)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'confirmed')
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'pending')
        RETURNING reference, booking_date, booking_time, status`,
       [reference, branch_id, service_id, booking_date, booking_time, String(patient_name).trim(), contact.phone, contact.email, philhealth_no || '', notes || '']
     )
@@ -345,6 +345,7 @@ router.get('/track/:reference', async (req, res) => {
     if (ref.startsWith('LS-BK')) {
       const { rows } = await db.query(
         `SELECT b.reference, b.booking_date, b.booking_time, b.patient_name, b.status, b.created_at,
+                to_jsonb(b) ->> 'cancel_reason' AS cancel_reason,
                 br.name AS branch_name, br.city AS branch_city, br.phone AS branch_phone,
                 s.name AS service_name
          FROM bookings b
@@ -363,6 +364,7 @@ router.get('/track/:reference', async (req, res) => {
         booking_time: row.booking_time,
         patient_name: row.patient_name,
         status: row.status,
+        cancel_reason: row.cancel_reason || '',
         created_at: row.created_at,
         branches: { name: row.branch_name, city: row.branch_city, phone: row.branch_phone },
         services: { name: row.service_name },

@@ -4,6 +4,7 @@ import rateLimit from 'express-rate-limit'
 import 'dotenv/config'
 import publicRoutes from './routes/public.js'
 import adminRoutes from './routes/admin.js'
+import { autoCancelMiddleware } from './autoCancel.js'
 
 const app = express()
 
@@ -52,6 +53,8 @@ const inquiryLimiter = rateLimit({
 app.post('/api/inquiries', inquiryLimiter)
 
 app.get('/api/health', (_req, res) => res.json({ ok: true, service: 'life-saver-api' }))
+// cancel unconfirmed bookings (when due) before availability, tracking or admin lists are read
+app.use('/api', autoCancelMiddleware)
 app.use('/api', publicRoutes)
 app.use('/api/admin', adminRoutes)
 

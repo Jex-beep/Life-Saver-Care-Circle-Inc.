@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { adminApi, peso } from '../../api.js'
 import { useAdmin } from './AdminRoutes.jsx'
 
+const ORDER_LABELS = { placed: 'Received', preparing: 'Preparing', ready: 'Ready', completed: 'Completed', cancelled: 'Cancelled' }
 const NEXT_STATUS = { placed: 'preparing', preparing: 'ready', ready: 'completed' }
 const NEXT_LABEL = { placed: 'Start preparing', preparing: 'Mark ready', ready: 'Complete' }
 
@@ -34,7 +35,7 @@ export default function AdminOrders() {
       <div className="filter-bar">
         <select value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">All statuses</option>
-          <option value="placed">Placed</option>
+          <option value="placed">Received</option>
           <option value="preparing">Preparing</option>
           <option value="ready">Ready</option>
           <option value="completed">Completed</option>
@@ -47,10 +48,12 @@ export default function AdminOrders() {
           <div key={o.id} className="order-card">
             <div className="order-head">
               <code>{o.reference}</code>
-              <span className={`pill pill-${o.status}`}>{o.status}</span>
+              <span className={`pill pill-${o.status}`}>{ORDER_LABELS[o.status] || o.status}</span>
             </div>
             <p>
-              <strong>{o.customer_name}</strong> · {o.phone}
+              <strong>{o.customer_name}</strong>
+              {o.phone && <> · {o.phone}</>}
+              {o.email && <> · {o.email}</>}
               {isSuper && <span className="muted"> · {o.branches?.name}</span>}
             </p>
             {o.philhealth_no && <p className="muted small">PhilHealth: {o.philhealth_no}</p>}

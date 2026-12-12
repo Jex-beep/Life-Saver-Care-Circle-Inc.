@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { adminApi } from '../../api.js'
 import { useAdmin } from './AdminRoutes.jsx'
+import { BOOKING_LABELS } from './bookingLabels.js'
 import CountUp from '../../components/bits/CountUp.jsx'
 import useStagger from '../../components/bits/useStagger.js'
 import { CalendarIcon, PillIcon, GaugeIcon } from '../../components/Icons.jsx'
@@ -48,6 +49,16 @@ export default function Dashboard() {
             <span className="adm-kpi-label">Bookings today</span>
           </div>
           <Link to="/admin/bookings" className="adm-kpi-link">View</Link>
+        </div>
+        <div className={`adm-card adm-kpi ${summary?.pendingBookings > 0 ? 'is-warn' : ''}`}>
+          <span className="adm-kpi-icon"><CalendarIcon size={20} /></span>
+          <div>
+            <span className="adm-kpi-value">
+              {summary ? <CountUp to={summary.pendingBookings ?? 0} duration={1.2} /> : '—'}
+            </span>
+            <span className="adm-kpi-label">Awaiting confirmation</span>
+          </div>
+          <Link to="/admin/bookings?status=pending" className="adm-kpi-link">Confirm</Link>
         </div>
         <div className="adm-card adm-kpi">
           <span className="adm-kpi-icon"><PillIcon size={20} /></span>
@@ -143,7 +154,7 @@ export default function Dashboard() {
                   <td>{b.patient_name}</td>
                   <td>{b.services?.name}</td>
                   {isSuper && <td>{b.branches?.name}</td>}
-                  <td><span className={`pill pill-${b.status}`}>{b.status}</span></td>
+                  <td><span className={`pill pill-${b.status}`}>{BOOKING_LABELS[b.status] || b.status}</span></td>
                 </tr>
               ))}
             </tbody>

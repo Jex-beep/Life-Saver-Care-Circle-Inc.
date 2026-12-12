@@ -69,7 +69,8 @@ create table if not exists bookings (
   email         text default '',
   philhealth_no text default '',
   notes         text default '',
-  status        text not null default 'confirmed',         -- confirmed | completed | cancelled | no_show
+  status        text not null default 'pending',           -- pending | confirmed | completed | cancelled | no_show
+  cancel_reason text not null default '',                  -- '' | not_confirmed (auto-cancelled, migration 008)
   created_at    timestamptz not null default now()
 );
 create index if not exists bookings_slot_idx on bookings (branch_id, booking_date, booking_time);

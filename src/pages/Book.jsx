@@ -220,18 +220,26 @@ export default function Book() {
       <div className="hp-section">
         <div className="confirm-card">
           <CheckCircleIcon size={52} className="confirm-icon" />
-          <h2>Booking Confirmed!</h2>
-          <p>Save your reference number — you'll use it to track or present at the branch:</p>
+          <h2>Booking received</h2>
+          <p className="confirm-lead">
+            The branch will check its schedule and confirm your visit. Use your reference number to see
+            when it's confirmed:
+          </p>
           <p className="reference">{confirmation.reference}</p>
           <div className="confirm-details">
             <p><strong>{branch?.name}</strong></p>
             <p>{service?.name}</p>
             <p>
-              {confirmation.booking_date} at {confirmation.booking_time?.slice(0, 5)}
+              {confirmation.booking_date ? longDate(String(confirmation.booking_date).slice(0, 10)) : ''} at{' '}
+              {confirmation.booking_time?.slice(0, 5)}
             </p>
           </div>
+          <p className="muted confirm-note">
+            If the branch hasn't confirmed it by the end of the day before your visit, the booking is
+            cancelled and the time opens up for others. You can book again or call the branch.
+          </p>
           <div className="hero-actions" style={{ justifyContent: 'center' }}>
-            <Link to="/track" className="btn btn-primary">Track this Booking</Link>
+            <Link to={`/track?ref=${confirmation.reference}`} className="btn btn-primary">Check its status</Link>
             <Link to="/" className="btn btn-secondary">Back to Home</Link>
           </div>
         </div>
@@ -240,7 +248,7 @@ export default function Book() {
     return (
       <Pager
         pages={[
-          { id: 'confirmed', label: 'Booking Confirmed', content: confirmedPage },
+          { id: 'received', label: 'Booking received', content: confirmedPage },
           { id: 'contact', label: 'Contact Us', content: <FooterPage />, scroll: true },
         ]}
       />
@@ -487,7 +495,7 @@ export default function Book() {
               </button>
             ) : (
               <button type="button" className="btn btn-primary" disabled={submitting} onClick={submit}>
-                {submitting ? 'Booking…' : 'Confirm Booking'}
+                {submitting ? 'Sending…' : 'Send booking request'}
               </button>
             )}
           </div>

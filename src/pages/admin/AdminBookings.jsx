@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { adminApi } from '../../api.js'
 import { useAdmin } from './AdminRoutes.jsx'
+import { BOOKING_LABELS } from './bookingLabels.js'
 
 export default function AdminBookings() {
+  const [params] = useSearchParams()
   const { isSuper } = useAdmin()
   const [bookings, setBookings] = useState([])
   const [date, setDate] = useState('')
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState(() => params.get('status') || '')
   const [error, setError] = useState('')
 
   const load = useCallback(() => {
@@ -35,6 +38,7 @@ export default function AdminBookings() {
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         <select value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">All statuses</option>
+          <option value="pending">Pending (to confirm)</option>
           <option value="confirmed">Confirmed</option>
           <option value="completed">Completed</option>
           <option value="cancelled">Cancelled</option>
@@ -70,13 +74,22 @@ export default function AdminBookings() {
                 {b.philhealth_no && <div className="muted small">PH: {b.philhealth_no}</div>}
               </td>
               <td>
-                {b.phone}
-                {b.email && <div className="muted small">{b.email}</div>}
+                {b.phone || null}
+                {b.email && <div className={b.phone ? 'muted small' : ''}>{b.email}</div>}
               </td>
               <td>{b.services?.name}</td>
               {isSuper && <td>{b.branches?.name}</td>}
-              <td><span className={`pill pill-${b.status}`}>{b.status}</span></td>
+              <td>
+                <span className={`pill pill-${b.status}`}>{BOOKING_LABELS[b.status] || b.status}</span>
+                {b.cancel_reason === 'not_confirmed' && <div className="muted small">not confirmed in time</div>}
+              </td>
               <td className="row-actions">
+                {b.status === 'pending' && (
+                  <>
+                    <button onClick={() => setBookingStatus(b.id, 'confirmed')}>Confirm</button>
+                    <button className="danger" onClick={() => setBookingStatus(b.id, 'cancelled')}>Cancel</button>
+                  </>
+                )}
                 {b.status === 'confirmed' && (
                   <>
                     <button onClick={() => setBookingStatus(b.id, 'completed')}>Complete</button>

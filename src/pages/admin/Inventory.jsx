@@ -138,7 +138,7 @@ function BranchStock({ canStockIn, branchId }) {
     }
   }
 
-  if (loading && rows.length === 0) return <p className="muted">Loading stock…</p>
+  if (loading && rows.length === 0) return <p className="adm-empty">Loading stock…</p>
 
   return (
     <>
@@ -165,7 +165,7 @@ function BranchStock({ canStockIn, branchId }) {
       </div>
 
       {rows.length === 0 && (
-        <p className="muted">
+        <p className="adm-empty">
           This branch does not carry any medicines yet.
           {canStockIn
             ? ' Add the first one above — enter the quantity that actually arrived.'
@@ -220,7 +220,7 @@ function BranchStock({ canStockIn, branchId }) {
           </tbody>
         </table>
       )}
-      {filtered.length === 0 && rows.length > 0 && <p className="muted">No medicine matches "{search}".</p>}
+      {filtered.length === 0 && rows.length > 0 && <p className="adm-empty">No medicine matches "{search}".</p>}
     </>
   )
 }
@@ -386,9 +386,9 @@ function NetworkStock() {
         />
       </label>
 
-      {loading && <p className="muted">Loading network stock…</p>}
+      {loading && <p className="adm-empty">Loading stock at all branches…</p>}
       {!loading && grouped.length === 0 && (
-        <p className="muted">{search ? `No branch currently has "${search}".` : 'No branch has stock on hand yet.'}</p>
+        <p className="adm-empty">{search ? `No branch currently has "${search}".` : 'No branch has stock on hand yet.'}</p>
       )}
 
       <div className="inv-network">
@@ -431,7 +431,7 @@ function StockHistory({ branchId }) {
   }, [branchId])
 
   if (error) return <p className="error-box">{error}</p>
-  if (rows.length === 0) return <p className="muted">No stock movements recorded yet.</p>
+  if (rows.length === 0) return <p className="adm-empty">No stock changes recorded yet.</p>
 
   return (
     <table className="admin-table">
@@ -484,8 +484,7 @@ export default function Inventory() {
 
   return (
     <>
-      <h2>Medicine Stock</h2>
-      <p className="muted">
+      <p className="adm-intro">
         {isManager
           ? 'You decide what this branch carries and record deliveries. Stock at other branches is shown so you can point patients somewhere that has what they need.'
           : 'Record medicines sold over the counter here. Orders placed on the website already take themselves out of stock.'}

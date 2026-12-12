@@ -8,6 +8,7 @@ export default function AdminBookings() {
   const [params] = useSearchParams()
   const { isSuper } = useAdmin()
   const [bookings, setBookings] = useState([])
+  const [loading, setLoading] = useState(true)
   const [date, setDate] = useState('')
   const [status, setStatus] = useState(() => params.get('status') || '')
   const [error, setError] = useState('')
@@ -16,7 +17,12 @@ export default function AdminBookings() {
     const q = new URLSearchParams()
     if (date) q.set('date', date)
     if (status) q.set('status', status)
-    adminApi.get(`/bookings?${q}`).then(setBookings).catch((e) => setError(e.message))
+    setLoading(true)
+    adminApi
+      .get(`/bookings?${q}`)
+      .then(setBookings)
+      .catch((e) => setError(e.message))
+      .finally(() => setLoading(false))
   }, [date, status])
 
   useEffect(load, [load])
@@ -32,11 +38,11 @@ export default function AdminBookings() {
 
   return (
     <>
-      <h2>Bookings</h2>
+      <p className="adm-intro">New bookings wait here until you confirm them. Confirm or cancel each one before the day of the visit.</p>
       {error && <p className="error-box">{error}</p>}
       <div className="filter-bar">
-        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-        <select value={status} onChange={(e) => setStatus(e.target.value)}>
+        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Visit date" />
+        <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
           <option value="">All statuses</option>
           <option value="pending">Pending (to confirm)</option>
           <option value="confirmed">Confirmed</option>
@@ -45,7 +51,7 @@ export default function AdminBookings() {
           <option value="no_show">No-show</option>
         </select>
         <button type="button" className="link-btn" onClick={() => { setDate(''); setStatus('') }}>
-          clear filters
+          Clear filters
         </button>
       </div>
 
@@ -66,8 +72,8 @@ export default function AdminBookings() {
         <tbody>
           {bookings.map((b) => (
             <tr key={b.id}>
-              <td>{b.booking_date}</td>
-              <td>{b.booking_time?.slice(0, 5)}</td>
+              <td className="nowrap">{b.booking_date}</td>
+              <td className="nowrap">{b.booking_time?.slice(0, 5)}</td>
               <td><code>{b.reference}</code></td>
               <td>
                 {b.patient_name}
@@ -83,26 +89,29 @@ export default function AdminBookings() {
                 <span className={`pill pill-${b.status}`}>{BOOKING_LABELS[b.status] || b.status}</span>
                 {b.cancel_reason === 'not_confirmed' && <div className="muted small">not confirmed in time</div>}
               </td>
-              <td className="row-actions">
-                {b.status === 'pending' && (
-                  <>
-                    <button onClick={() => setBookingStatus(b.id, 'confirmed')}>Confirm</button>
-                    <button className="danger" onClick={() => setBookingStatus(b.id, 'cancelled')}>Cancel</button>
-                  </>
-                )}
-                {b.status === 'confirmed' && (
-                  <>
-                    <button onClick={() => setBookingStatus(b.id, 'completed')}>Complete</button>
-                    <button onClick={() => setBookingStatus(b.id, 'no_show')}>No-show</button>
-                    <button className="danger" onClick={() => setBookingStatus(b.id, 'cancelled')}>Cancel</button>
-                  </>
-                )}
+              <td className="row-actions-cell">
+                <div className="row-actions">
+                  {b.status === 'pending' && (
+                    <>
+                      <button onClick={() => setBookingStatus(b.id, 'confirmed')}>Confirm</button>
+                      <button className="danger" onClick={() => setBookingStatus(b.id, 'cancelled')}>Cancel</button>
+                    </>
+                  )}
+                  {b.status === 'confirmed' && (
+                    <>
+                      <button onClick={() => setBookingStatus(b.id, 'completed')}>Complete</button>
+                      <button onClick={() => setBookingStatus(b.id, 'no_show')}>No-show</button>
+                      <button className="danger" onClick={() => setBookingStatus(b.id, 'cancelled')}>Cancel</button>
+                    </>
+                  )}
+                </div>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-      {bookings.length === 0 && <p className="muted">No bookings found.</p>}
+      {loading && bookings.length === 0 && <p className="adm-empty">Loading bookings…</p>}
+      {!loading && bookings.length === 0 && <p className="adm-empty">No bookings match these filters.</p>}
     </>
   )
 }

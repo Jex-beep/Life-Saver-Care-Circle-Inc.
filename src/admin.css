@@ -1231,3 +1231,336 @@
 .staffing-note li {
   margin-bottom: 2px;
 }
+
+/* ============================================================
+   One look for every staff page
+   Loaded after the per-page rules above, so these win. Every page
+   shares: the top bar as its only title, a short intro line, a
+   left-aligned filter bar, three button kinds (primary, secondary,
+   danger) at one size, carded tables, and the same empty/loading line.
+   ============================================================ */
+
+.adm-main {
+  font-size: 14px;
+}
+
+/* The top bar already names the page, so pages open with a short intro. */
+.adm-intro {
+  margin: 0;
+  max-width: 72ch;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+.adm-section-title,
+.adm-main > h2,
+.adm-main h3 {
+  font-size: 16px;
+  margin: 0;
+  color: var(--text-h);
+}
+
+.adm-main p,
+.adm-main li,
+.order-card p {
+  font-size: 14px;
+}
+
+/* ---------- Filter bar and form controls ---------- */
+
+.adm-main .filter-bar,
+.adm-main .inv-toolbar {
+  justify-content: flex-start;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+
+.adm-main .filter-bar select,
+.adm-main .filter-bar input,
+.adm-main .inline-form input,
+.adm-main .inline-form select,
+.adm-main .adm-fields input,
+.adm-main .adm-fields select,
+.adm-main .form-card input,
+.adm-main .form-card select,
+.adm-main .form-card textarea,
+.adm-main .map-field textarea,
+.adm-main .map-edit textarea,
+.adm-main .adm-panel-head select,
+.adm-main .inv-branch-pick select {
+  font: inherit;
+  font-size: 14px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-h);
+}
+
+.adm-main .map-field textarea,
+.adm-main .map-edit textarea {
+  width: 100%;
+  min-height: 72px;
+}
+
+.adm-main .inv-search {
+  border-radius: var(--radius-sm);
+  min-height: 40px;
+}
+
+.adm-main .inline-form {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+/* Labelled form fields: label text above the box, hint below. */
+.adm-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px 16px;
+}
+
+.adm-fields label,
+.adm-main .form-card label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.field-hint {
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.field-optional {
+  font-weight: 400;
+  color: var(--text);
+}
+
+.adm-main .form-card {
+  max-width: 640px;
+  margin: 0;
+  padding: 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.adm-main .branch-add,
+.adm-main .account-add,
+.adm-main .inv-add {
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  margin: 0;
+}
+
+/* ---------- Buttons: primary, secondary, danger ---------- */
+
+/* Primary: one solid button per form, sized to its text. */
+.adm-main .btn {
+  min-height: 38px;
+  padding: 0 16px;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+  width: auto;
+  align-self: flex-start;
+}
+
+.adm-main .btn:hover,
+.adm-main .btn-primary:hover {
+  transform: none;
+  box-shadow: none;
+  filter: brightness(0.95);
+}
+
+.adm-main .btn:active {
+  transform: scale(0.98);
+}
+
+/* Secondary: white with a border. Used for row actions, tabs and presets. */
+.adm-main .row-actions button,
+.adm-main .admin-table button:not(.btn):not(.link-btn),
+.adm-main .tabs .tab,
+.adm-main .adm-preset,
+.adm-main .adm-block-delete,
+.adm-main .inv-add-head button:not(.btn) {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-h);
+  box-shadow: none;
+}
+
+.adm-main .tabs {
+  margin: 0;
+}
+
+.adm-main .tabs .tab.active {
+  background: var(--accent-bg);
+  border-color: var(--accent-border);
+  color: var(--accent-strong);
+}
+
+/* Danger: red text, red edge on hover. */
+.adm-main button.danger {
+  color: var(--danger);
+}
+
+.adm-main .link-btn {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* ---------- Tables, cards and detail ---------- */
+
+.adm-main .admin-table {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.adm-card .admin-table {
+  border: none;
+  box-shadow: none;
+}
+
+.adm-main .admin-table td,
+.adm-main .admin-table th {
+  padding: 12px 14px;
+}
+
+.adm-main .admin-table td {
+  font-size: 14px;
+}
+
+.adm-main .admin-table code,
+.order-card code {
+  font-size: 12.5px;
+  padding: 2px 6px;
+  white-space: nowrap;
+}
+
+.order-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.order-card p {
+  margin: 0;
+}
+
+.order-items {
+  margin: 4px 0;
+  font-size: 14px;
+}
+
+/* ---------- Empty and loading lines ---------- */
+
+.adm-empty {
+  margin: 0;
+  padding: 28px 20px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-lg);
+}
+
+@media (max-width: 980px) {
+  .adm-main .filter-bar > *,
+  .adm-main .inv-search {
+    flex: 1 1 160px;
+  }
+
+  .adm-main .admin-table {
+    overflow-x: auto;
+  }
+}
+
+/* Follow-ups to the shared layer */
+.adm-main .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.adm-main .btn-primary,
+.adm-main .admin-table .btn-primary {
+  background: var(--warm);
+  border-color: var(--warm);
+  color: #fff;
+}
+
+.adm-main .btn-secondary,
+.adm-main .admin-table .btn-secondary {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-h);
+}
+
+.adm-main .btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Controls inside table rows share one height. */
+.adm-main .admin-table .btn,
+.adm-main .stock-move input,
+.adm-main .stock-move select {
+  min-height: 34px;
+  font-size: 13px;
+}
+
+.adm-main .stock-move input,
+.adm-main .stock-move select {
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-h);
+}
+
+.adm-main .admin-table .btn {
+  padding: 0 12px;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.adm-main .admin-table input[type='time'] {
+  width: 128px;
+}
+
+.adm-main .form-card p,
+.adm-main .form-card p.muted {
+  font-size: 14px;
+  margin: 0;
+}

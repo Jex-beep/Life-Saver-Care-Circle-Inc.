@@ -7,7 +7,7 @@ export default function Manage() {
   const [tab, setTab] = useState('Branches')
   return (
     <>
-      <h2>Manage System</h2>
+      <p className="adm-intro">Branches, services, medicines and staff accounts for the whole network.</p>
       <div className="tabs">
         {TABS.map((t) => (
           <button key={t} type="button" className={tab === t ? 'tab active' : 'tab'} onClick={() => setTab(t)}>
@@ -82,35 +82,62 @@ function BranchesTab() {
       {error && <p className="error-box">{error}</p>}
 
       <form className="branch-add" onSubmit={add}>
-        <div className="inline-form">
-          <input required placeholder="Branch name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <select value={form.target_client} onChange={(e) => setForm({ ...form, target_client: e.target.value })}>
-            <option>Yakap only</option>
-            <option>Yakap and Gamot - Owned</option>
-            <option>Drug Store - Stand Alone</option>
-          </select>
-          <input required placeholder="Area (e.g. NCR and Rizal)" value={form.area} onChange={(e) => setForm({ ...form, area: e.target.value })} />
-          <input required placeholder="Province" value={form.province} onChange={(e) => setForm({ ...form, province: e.target.value })} />
-          <input required placeholder="City" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
-          <input placeholder="Address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
-          <input placeholder="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+        <h2 className="adm-section-title">Add a branch</h2>
+        <div className="adm-fields">
+          <label>
+            Branch name
+            <input required placeholder="e.g. Life Saver Medical Services - Zabarte" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          </label>
+          <label>
+            What the branch offers
+            <select value={form.target_client} onChange={(e) => setForm({ ...form, target_client: e.target.value })}>
+              <option>Yakap only</option>
+              <option>Yakap and Gamot - Owned</option>
+              <option>Drug Store - Stand Alone</option>
+            </select>
+            <span className="field-hint">Yakap is the clinic check-up programme; Gamot is the pharmacy.</span>
+          </label>
+          <label>
+            Area
+            <input required placeholder="e.g. NCR and Rizal" value={form.area} onChange={(e) => setForm({ ...form, area: e.target.value })} />
+          </label>
+          <label>
+            Province
+            <input required placeholder="e.g. Metro Manila" value={form.province} onChange={(e) => setForm({ ...form, province: e.target.value })} />
+          </label>
+          <label>
+            City
+            <input required placeholder="e.g. Quezon City" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
+          </label>
+          <label>
+            <span>Street address <span className="field-optional">(optional)</span></span>
+            <input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+          </label>
+          <label>
+            <span>Phone <span className="field-optional">(optional)</span></span>
+            <input placeholder="e.g. 0932 568 8028" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+          </label>
         </div>
 
         <label className="map-field">
-          <span className="map-field-label">Location on the map</span>
-          <span className="muted small">
-            In Google Maps, find the branch, then <strong>Share → Embed a map → Copy HTML</strong> and paste it here.
-            This is how the site knows where the branch is when someone searches for the nearest Yakap or Gamot.
+          <span className="map-field-label">
+            Where the branch is on the map <span className="field-optional">(optional)</span>
+          </span>
+          <span className="field-hint">
+            This puts the branch on the map and lets the website show patients their nearest branch. To get it:
+            open Google Maps and find the branch, press <strong>Share</strong>, choose <strong>Embed a map</strong>,
+            press <strong>Copy HTML</strong>, then paste it in the box below. It is a long piece of text starting
+            with <code>&lt;iframe</code>; paste all of it. If you leave this empty, the middle of the city is used.
           </span>
           <textarea
             rows="3"
-            placeholder={'<iframe src="https://www.google.com/maps/embed?pb=…" width="600" height="450" …></iframe>'}
+            placeholder="Paste the copied map text here"
             value={form.map_embed}
             onChange={(e) => setForm({ ...form, map_embed: e.target.value })}
           />
         </label>
 
-        <button type="submit" className="btn btn-primary btn-sm">Add Branch</button>
+        <button type="submit" className="btn btn-primary btn-sm">Add branch</button>
       </form>
 
       <table className="admin-table">
@@ -129,7 +156,8 @@ function BranchesTab() {
                   <div className="map-edit">
                     <textarea
                       rows="2"
-                      placeholder="Paste the Google Maps embed HTML"
+                      placeholder="Paste the text copied from Google Maps (Share → Embed a map → Copy HTML)"
+                      aria-label="Map text from Google Maps"
                       value={mapDraft}
                       onChange={(e) => setMapDraft(e.target.value)}
                     />
@@ -141,7 +169,7 @@ function BranchesTab() {
                     {b.latitude && b.longitude ? (
                       <span className="map-set" title={`${b.latitude}, ${b.longitude}`}>Pinned</span>
                     ) : (
-                      <span className="map-unset">Using city centre</span>
+                      <span className="map-unset">Not set (uses city centre)</span>
                     )}{' '}
                     <button type="button" onClick={() => { setEditing(b.id); setMapDraft('') }}>
                       {b.latitude ? 'Replace' : 'Set map'}

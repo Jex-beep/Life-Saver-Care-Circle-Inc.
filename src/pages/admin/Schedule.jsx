@@ -35,9 +35,9 @@ export default function Schedule() {
 
   return (
     <>
-      <h2>Weekly Schedule</h2>
-      <p className="muted">
-        These hours control the time slots customers can book. Capacity = how many bookings per slot.
+      <p className="adm-intro">
+        These hours decide which times patients can pick when they book. Each day is split into slots; for example,
+        30 minutes per slot from 8:00 gives 8:00, 8:30, 9:00 and so on. Press Save on a row after changing it.
       </p>
       {error && <p className="error-box">{error}</p>}
       {saved && <p className="success-box">{saved}</p>}
@@ -46,12 +46,12 @@ export default function Schedule() {
         <thead>
           <tr>
             <th>Day</th>
-            <th>Open?</th>
-            <th>Opens</th>
-            <th>Closes</th>
-            <th>Slot (mins)</th>
-            <th>Capacity</th>
-            <th></th>
+            <th>Open this day</th>
+            <th>Opens at</th>
+            <th>Closes at</th>
+            <th>Minutes per slot</th>
+            <th>Patients per slot</th>
+            <th><span className="visually-hidden">Save</span></th>
           </tr>
         </thead>
         <tbody>
@@ -62,6 +62,7 @@ export default function Schedule() {
                 <input
                   type="checkbox"
                   checked={r.is_open}
+                  aria-label={`Open on ${DAYS[r.weekday]}`}
                   onChange={(e) => edit(r.weekday, 'is_open', e.target.checked)}
                 />
               </td>
@@ -99,7 +100,7 @@ export default function Schedule() {
                 />
               </td>
               <td>
-                <button type="button" onClick={() => save(r)}>Save</button>
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => save(r)}>Save</button>
               </td>
             </tr>
           ))}

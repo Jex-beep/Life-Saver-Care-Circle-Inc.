@@ -9,12 +9,18 @@ const NEXT_LABEL = { placed: 'Start preparing', preparing: 'Mark ready', ready: 
 export default function AdminOrders() {
   const { isSuper } = useAdmin()
   const [orders, setOrders] = useState([])
+  const [loading, setLoading] = useState(true)
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
 
   const load = useCallback(() => {
     const q = status ? `?status=${status}` : ''
-    adminApi.get(`/orders${q}`).then(setOrders).catch((e) => setError(e.message))
+    setLoading(true)
+    adminApi
+      .get(`/orders${q}`)
+      .then(setOrders)
+      .catch((e) => setError(e.message))
+      .finally(() => setLoading(false))
   }, [status])
 
   useEffect(load, [load])
@@ -30,10 +36,10 @@ export default function AdminOrders() {
 
   return (
     <>
-      <h2>Pharmacy Orders</h2>
+      <p className="adm-intro">Medicine orders placed on the website. Prepare each one, then mark it ready so the customer can pick it up.</p>
       {error && <p className="error-box">{error}</p>}
       <div className="filter-bar">
-        <select value={status} onChange={(e) => setStatus(e.target.value)}>
+        <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
           <option value="">All statuses</option>
           <option value="placed">Received</option>
           <option value="preparing">Preparing</option>
@@ -91,7 +97,8 @@ export default function AdminOrders() {
           </div>
         ))}
       </div>
-      {orders.length === 0 && <p className="muted">No orders found.</p>}
+      {loading && orders.length === 0 && <p className="adm-empty">Loading orders…</p>}
+      {!loading && orders.length === 0 && <p className="adm-empty">No orders match this filter.</p>}
     </>
   )
 }

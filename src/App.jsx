@@ -10,6 +10,7 @@ import Branches from './pages/Branches.jsx'
 import Book from './pages/Book.jsx'
 import Pharmacy from './pages/Pharmacy.jsx'
 import Track from './pages/Track.jsx'
+import Ask from './pages/Ask.jsx'
 import PharmacyStatic from './pages/static/PharmacyStatic.jsx'
 import AdminRoutes from './pages/admin/AdminRoutes.jsx'
 import './App.css'
@@ -89,6 +90,7 @@ function FullApp() {
         <Route path="/book" element={<Book />} />
         <Route path="/pharmacy" element={<Pharmacy />} />
         <Route path="/track" element={<Track />} />
+        <Route path="/ask" element={<Ask />} />
       </Route>
       <Route path="/admin/*" element={<AdminRoutes />} />
     </Routes>

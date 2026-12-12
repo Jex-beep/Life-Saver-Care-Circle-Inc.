@@ -3,18 +3,27 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { api, peso } from '../api.js'
 import { useCart } from '../context/CartContext.jsx'
 import { branchCoords, sortByDistance } from '../data/geo.js'
-import { PillIcon } from '../components/Icons.jsx'
+import {
+  PillIcon,
+  LayoutGridIcon,
+  ThermometerIcon,
+  LeafIcon,
+  WindIcon,
+  ShieldCheckIcon,
+  HeartPulseIcon,
+  GaugeIcon,
+  DropletIcon,
+  SoupIcon,
+  SparklesIcon,
+  BeakerIcon,
+  EyeIcon,
+  BugIcon,
+} from '../components/Icons.jsx'
 import Pager from '../components/Pager.jsx'
 import FooterPage from '../components/FooterPage.jsx'
 import BranchFinder from '../components/BranchFinder.jsx'
 import { shortBranchName } from '../data/branches.js'
-import useGridFit from '../hooks/useGridFit.js'
 
-/* Cards shrink with the viewport before the grid gives up a column or row.
-   The height is only a starting floor — useGridFit measures what the cards
-   actually need once they are on screen. */
-const CARD_MIN_W = { min: 175, vw: 0.15, max: 250 }
-const CARD_MIN_H = { min: 165, vh: 0.22, max: 250 }
 
 /**
  * Where else can someone get this medicine? Ranked by distance from the
@@ -58,43 +67,115 @@ function StockLine({ product, pharmacies, branch, onSwitchBranch }) {
   )
 }
 
-function Catalog({ pharmacies, products, error, branchId, setBranchId, onCheckout }) {
-  const cart = useCart()
-  const [category, setCategory] = useState('All')
-  const [search, setSearch] = useState('')
-  const [page, setPage] = useState(0)
+/* Medicine categories in the order the sidebar lists them. Categories that
+   come from the database but are not listed here go after these, A–Z, and
+   "Other" (also used for "General" or no category) is always last. */
+const CATEGORY_ICONS = {
+  'Pain & Fever': ThermometerIcon,
+  'Cough, Cold & Allergy': LeafIcon,
+  'Asthma & Breathing': WindIcon,
+  'Antibiotics & Infections': ShieldCheckIcon,
+  'Heart & Blood Pressure': HeartPulseIcon,
+  Cholesterol: GaugeIcon,
+  Diabetes: DropletIcon,
+  'Stomach & Digestion': SoupIcon,
+  'Vitamins & Minerals': SparklesIcon,
+  'Skin Care': BeakerIcon,
+  'Eye & Ear': EyeIcon,
+  Deworming: BugIcon,
+}
+const CATEGORY_ORDER = Object.keys(CATEGORY_ICONS)
+const OTHER = 'Other'
+const ALL = 'All medicines'
+const PAGE_SIZE = 12
 
-  /* stackAt matches the Pager's own breakpoint — below it the page scrolls
-     vertically instead of paging sideways, so there is nothing to fit to. */
-  const [gridRef, grid] = useGridFit({
-    minWidth: CARD_MIN_W,
-    minHeight: CARD_MIN_H,
-    gap: 14,
-    stackAt: 860,
-  })
+const categoryOf = (p) => {
+  const c = (p.category || '').trim()
+  return !c || c.toLowerCase() === 'general' ? OTHER : c
+}
+
+function CategoryIcon({ category, size = 18 }) {
+  const Icon = category === ALL ? LayoutGridIcon : CATEGORY_ICONS[category] || PillIcon
+  return <Icon size={size} />
+}
+
+function ProductCard({ product: p, branchId, branch, pharmacies, onSwitchBranch, onAdd }) {
+  const outHere = branchId && p.stock === 0
+  const category = categoryOf(p)
+  return (
+    <article className={`product-card ${outHere ? 'is-out' : ''}`}>
+      <div className="product-top">
+        <span className="product-tile" role="img" aria-label={category} title={category}>
+          <CategoryIcon category={category} size={18} />
+        </span>
+        {p.requires_rx && <span className="rx-chip">Prescription required</span>}
+      </div>
+      <h3>{p.name}</h3>
+      {p.generic_name && <p className="product-generic">{p.generic_name}</p>}
+      <StockLine product={p} pharmacies={pharmacies} branch={branch} onSwitchBranch={onSwitchBranch} />
+      <div className="product-foot">
+        <span className="product-price">{peso(p.price)}</span>
+        {branchId && (
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={p.stock === 0}
+            onClick={() => onAdd(p)}
+            aria-label={p.stock === 0 ? undefined : `Add ${p.name}`}
+          >
+            {p.stock === 0 ? 'Out of stock' : 'Add'}
+          </button>
+        )}
+      </div>
+    </article>
+  )
+}
+
+function Catalog({ pharmacies, products, mostOrdered, error, branchId, setBranchId, onCheckout }) {
+  const cart = useCart()
+  const [category, setCategory] = useState(ALL)
+  const [search, setSearch] = useState('')
+  const [visible, setVisible] = useState(PAGE_SIZE)
+  const [catsOpen, setCatsOpen] = useState(false) // phones only
 
   const branch = pharmacies.find((p) => p.id === branchId) || null
-  const categories = useMemo(() => ['All', ...new Set(products.map((p) => p.category))], [products])
+
+  /* [name, count] for every category that has medicines, in sidebar order. */
+  const categories = useMemo(() => {
+    const counts = new Map()
+    for (const p of products) counts.set(categoryOf(p), (counts.get(categoryOf(p)) || 0) + 1)
+    const extra = [...counts.keys()].filter((c) => c !== OTHER && !CATEGORY_ORDER.includes(c)).sort()
+    return [...CATEGORY_ORDER, ...extra, OTHER].filter((c) => counts.has(c)).map((c) => [c, counts.get(c)])
+  }, [products])
+
+  const query = search.trim().toLowerCase()
   const filtered = products.filter(
     (p) =>
-      (category === 'All' || p.category === category) &&
-      (search === '' || `${p.name} ${p.generic_name}`.toLowerCase().includes(search.toLowerCase()))
+      (category === ALL || categoryOf(p) === category) &&
+      (query === '' || `${p.name} ${p.generic_name || ''}`.toLowerCase().includes(query))
   )
-  const pageCount = Math.max(1, Math.ceil(filtered.length / grid.perPage))
-  /* A narrower window fits fewer cards, which can strand the reader past the
-     last page — pull them back to the final one that still has medicines. */
-  const safePage = Math.min(page, pageCount - 1)
-  const pageItems = filtered.slice(safePage * grid.perPage, (safePage + 1) * grid.perPage)
+  const shown = filtered.slice(0, visible)
 
-  const pick = (setter) => (v) => {
-    setter(v)
-    setPage(0)
+  /* Most ordered: only before the shopper searches or picks a category. */
+  const popular = useMemo(
+    () => mostOrdered.map((id) => products.find((p) => p.id === id)).filter(Boolean).slice(0, 8),
+    [mostOrdered, products]
+  )
+  const showPopular = popular.length > 0 && query === '' && category === ALL
+
+  const chooseCategory = (c) => {
+    setCategory(c)
+    setVisible(PAGE_SIZE)
+    setCatsOpen(false)
   }
 
   const switchBranch = (id) => {
     setBranchId(id)
-    setPage(0)
+    setVisible(PAGE_SIZE)
   }
+
+  const cardProps = { branchId, branch, pharmacies, onSwitchBranch: switchBranch, onAdd: cart.add }
+  const listTitle = query ? `Results for “${search.trim()}”` : category
 
   return (
     <div className="hp-section shop-page">
@@ -107,7 +188,7 @@ function Catalog({ pharmacies, products, error, branchId, setBranchId, onCheckou
         <select
           className="shop-branch-select"
           value={branchId || ''}
-          onChange={(e) => setBranchId(Number(e.target.value) || null)}
+          onChange={(e) => switchBranch(Number(e.target.value) || null)}
           aria-label="Choose your pharmacy branch"
         >
           <option value="">Choose your pharmacy branch…</option>
@@ -121,8 +202,12 @@ function Catalog({ pharmacies, products, error, branchId, setBranchId, onCheckou
           type="search"
           className="shop-search"
           placeholder="Search medicine or generic name…"
+          aria-label="Search medicines"
           value={search}
-          onChange={(e) => pick(setSearch)(e.target.value)}
+          onChange={(e) => {
+            setSearch(e.target.value)
+            setVisible(PAGE_SIZE)
+          }}
         />
       </div>
 
@@ -130,77 +215,85 @@ function Catalog({ pharmacies, products, error, branchId, setBranchId, onCheckou
         <p className="shop-hint">Choose a pharmacy branch first. Prices and stock depend on the branch.</p>
       )}
 
-      <div className="shop-cats" role="tablist" aria-label="Medicine categories">
-        {categories.map((c) => (
-          <button
-            key={c}
-            type="button"
-            role="tab"
-            aria-selected={category === c}
-            className={`shop-cat ${category === c ? 'active' : ''}`}
-            onClick={() => pick(setCategory)(c)}
-          >
-            {c}
-          </button>
-        ))}
-      </div>
-
       <div className="shop-layout">
+        <nav className="shop-sidebar" aria-label="Medicine categories">
+          <button
+            type="button"
+            className="shop-cats-toggle"
+            aria-expanded={catsOpen}
+            aria-controls="shop-cat-list"
+            onClick={() => setCatsOpen((o) => !o)}
+          >
+            <LayoutGridIcon size={18} />
+            <span>
+              Categories <em>· {category}</em>
+            </span>
+            <svg className={`shop-cats-chevron ${catsOpen ? 'is-open' : ''}`} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+          <h3 className="shop-sidebar-title">Categories</h3>
+          <ul id="shop-cat-list" className={`shop-cat-list ${catsOpen ? 'is-open' : ''}`}>
+            {[[ALL, products.length], ...categories].map(([c, n]) => (
+              <li key={c}>
+                <button
+                  type="button"
+                  className={`shop-cat ${category === c ? 'active' : ''}`}
+                  aria-pressed={category === c}
+                  onClick={() => chooseCategory(c)}
+                >
+                  <span className="shop-cat-icon">
+                    <CategoryIcon category={c} />
+                  </span>
+                  <span className="shop-cat-name">{c}</span>
+                  <span className="shop-cat-count">{n}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
         <div className="shop-main">
-          <div className="product-grid hp-products" ref={gridRef} style={grid.style}>
-            {pageItems.map((p) => {
-              const outHere = branchId && p.stock === 0
-              return (
-                <div key={p.id} className={`product-card ${outHere ? 'is-out' : ''}`}>
-                  {p.requires_rx && (
-                    <div className="product-top">
-                      <span className="rx-chip" title="Prescription required">Rx required</span>
-                    </div>
-                  )}
-                  <h3>{p.name}</h3>
-                  {p.generic_name && <p className="muted small">{p.generic_name}</p>}
-                  <p className="product-cat">{p.category}</p>
-                  <StockLine product={p} pharmacies={pharmacies} branch={branch} onSwitchBranch={switchBranch} />
-                  <div className="product-foot">
-                    <span className="product-price">{peso(p.price)}</span>
-                    {branchId && (
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        disabled={p.stock === 0}
-                        onClick={() => cart.add(p)}
-                      >
-                        {p.stock === 0 ? 'Out of stock' : 'Add'}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )
-            })}
-            {pageItems.length === 0 && !error && <p className="muted center">No medicines match your search.</p>}
+          {showPopular && (
+            <section className="shop-popular" aria-labelledby="shop-popular-title">
+              <h3 id="shop-popular-title" className="shop-list-title">Most ordered</h3>
+              <div className="shop-popular-row">
+                {popular.map((p) => (
+                  <ProductCard key={p.id} product={p} {...cardProps} />
+                ))}
+              </div>
+            </section>
+          )}
+
+          <div className="shop-list-head">
+            <h3 className="shop-list-title">{listTitle}</h3>
+            <p className="shop-list-count" aria-live="polite">
+              {filtered.length === 1 ? '1 medicine' : `${filtered.length} medicines`}
+            </p>
           </div>
 
-          {pageCount > 1 && (
-            <div className="shop-pagination">
-              <button type="button" className="btn btn-secondary btn-sm" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}>
-                ‹ Previous
-              </button>
-              <span className="shop-pagination-label">
-                Page {safePage + 1} of {pageCount} · {filtered.length} medicines
-              </span>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                disabled={safePage >= pageCount - 1}
-                onClick={() => setPage(safePage + 1)}
-              >
-                More medicines ›
+          <div className="product-grid">
+            {shown.map((p) => (
+              <ProductCard key={p.id} product={p} {...cardProps} />
+            ))}
+          </div>
+          {filtered.length === 0 && !error && products.length > 0 && (
+            <p className="muted center">No medicines match your search.</p>
+          )}
+
+          {filtered.length > shown.length && (
+            <div className="shop-more">
+              <p className="shop-more-label">
+                Showing {shown.length} of {filtered.length}
+              </p>
+              <button type="button" className="btn btn-secondary" onClick={() => setVisible((v) => v + PAGE_SIZE)}>
+                Show more
               </button>
             </div>
           )}
         </div>
 
-        <aside className="cart-panel">
+        <aside className="cart-panel" aria-label="Your order">
           <h3>Your Order {cart.count > 0 && `(${cart.count})`}</h3>
           {cart.items.length === 0 && <p className="muted">Cart is empty — press "Add" on a medicine.</p>}
           {cart.items.map((i) => (
@@ -378,6 +471,7 @@ export default function Pharmacy() {
   const cart = useCart()
   const [pharmacies, setPharmacies] = useState([])
   const [products, setProducts] = useState([])
+  const [mostOrdered, setMostOrdered] = useState([])
   const [error, setError] = useState('')
   const [branchId, setBranchId] = useState(params.get('branch') ? Number(params.get('branch')) : null)
   const [view, setView] = useState('catalog') // catalog | checkout | done
@@ -385,6 +479,12 @@ export default function Pharmacy() {
 
   useEffect(() => {
     api.get('/pharmacies').then(setPharmacies).catch((e) => setError(e.message))
+    /* Optional: the "Most ordered" row just stays hidden if this is missing
+       (an API that predates it) or fails. */
+    api
+      .get('/products/most-ordered?limit=8')
+      .then((rows) => setMostOrdered(Array.isArray(rows) ? rows.map((r) => r.id) : []))
+      .catch(() => {})
   }, [])
 
   /* Stock is per branch, so the catalog is refetched whenever the shopper
@@ -418,6 +518,7 @@ export default function Pharmacy() {
       <Catalog
         pharmacies={pharmacies}
         products={products}
+        mostOrdered={mostOrdered}
         error={error}
         branchId={branchId}
         setBranchId={changeBranch}
@@ -427,10 +528,12 @@ export default function Pharmacy() {
   }
 
   const pages = [
-    /* No `scroll` — the catalog fits itself to the viewport (see useGridFit).
-       Checkout and the confirmation are short forms that still need to scroll
-       on a laptop, so they keep it. */
-    { id: 'shop', label: 'Order Medicines', scroll: view !== 'catalog', content: shopContent },
+    {
+      id: 'shop',
+      label: 'Order Medicines',
+      scroll: true,
+      content: shopContent,
+    },
     {
       id: 'locations',
       label: 'Pharmacy Locations',

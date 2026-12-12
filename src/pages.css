@@ -1,169 +1,93 @@
 ﻿/* ============================================================
-   Paged full-viewport layout (no document scrolling)
-   Built for older visitors: huge labeled Next/Back controls,
-   page dots with captions, generous type and touch targets.
+   Public pages: one normal vertical scroll
+   Each page's sections stack top to bottom and take their content's
+   height. Every section is separated by the same gap (--section-gap,
+   half above and half below each section) with a thin line in the
+   middle of it. Full-bleed photo sections run to the screen edges but
+   keep that gap above and below. mobile.css (<= 860px) tunes phones.
    ============================================================ */
 
 .pub-shell {
-  height: 100dvh;
-  display: flex;
-  flex-direction: column;
-}
-
-.pub-shell > main {
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.pager {
-  position: relative;
-  height: 100%;
-  overflow: hidden;
+  min-height: 100dvh;
+  /* Boxes on the public pages use the page's own colour (white under the
+     faint grain texture, which averages out to this) instead of stark
+     white. Admin sits outside .pub-shell and keeps --surface white. */
+  --surface: #fafafc;
+  --section-gap: clamp(64px, 7vw, 104px);
+  --section-x: clamp(16px, 7vw, 110px);
 }
 
 .pager-track {
   display: flex;
-  height: 100%;
-  transform: translateX(calc(var(--page, 0) * -100%));
-  transition: transform 0.45s ease;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pager-track {
-    transition: none;
-  }
+  flex-direction: column;
 }
 
 .pager-page {
   width: 100%;
-  height: 100%;
-  flex-shrink: 0;
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Section divider: a thin line centred in the gap between two sections. */
+.pager-page + .pager-page {
+  border-top: 1px solid var(--border);
 }
 
 .pager-page-inner {
-  height: 100%;
+  flex: 1 0 auto;
   width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 20px clamp(16px, 7vw, 110px) 64px;
-}
-
-/* The navbar is an overlay (position: absolute in App.css), so pages start
-   underneath it. Full-bleed photo sections are meant to run behind it and
-   cancel this page's 20px with margin: -20px; every other page has to push
-   its content below the bar itself, or its heading hides under the nav
-   (Branches, Pharmacy). mobile.css (<= 860px) handles phones and tablets.
-   The later `.pager-page-scroll .pager-page-inner` rule still wins for
-   scrolling pages, which have their own clearance. */
-@media (min-width: 861px) {
-  .pager-page-inner:not(:has(> .hp-hero, > .ab-cover-paged, > .ab-vision-paged, > .svc-page-wrap)) {
-    padding-top: calc(var(--navbar-h) + 20px);
-  }
-}
-
-.pager-page-scroll .pager-page-inner {
-  overflow-y: auto;
   justify-content: flex-start;
-  /* clear the fixed navbar so scrolling form content doesn't start under it */
-  padding-top: calc(var(--navbar-h) + 28px);
+  padding: calc(var(--section-gap) / 2) var(--section-x);
 }
 
-/* Big, obvious edge navigation */
-
-.pager-nav {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 30;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-family: var(--heading);
-  font-size: 17px;
-  font-weight: 700;
-  padding: 16px 20px;
-  border-radius: 999px;
-  border: 2px solid var(--accent-border);
-  background: var(--surface);
-  color: var(--accent-strong);
-  box-shadow: var(--shadow-md);
-  cursor: pointer;
-  transition: background-color var(--transition), border-color var(--transition), transform var(--transition);
-}
-
-.pager-nav:hover {
-  background: var(--accent-bg);
-  border-color: var(--accent);
-}
-
-.pager-prev {
-  left: 18px;
-}
-
-.pager-next {
-  right: 18px;
-  animation: pagerNudge 2.4s ease-in-out infinite;
-}
-
-@keyframes pagerNudge {
-  0%, 100% { transform: translateY(-50%) translateX(0); }
-  50% { transform: translateY(-50%) translateX(6px); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pager-next {
-    animation: none;
+/* The navbar floats over the top of the page on desktop (App.css), so the
+   first section starts its content below it. */
+@media (min-width: 861px) {
+  .pager-page:first-child .pager-page-inner {
+    padding-top: calc(var(--navbar-h) + var(--section-gap) / 2);
   }
-}
 
-/* Progress dots + caption */
+  /* Photo sections (home hero, What we offer, About cover and vision) fill
+     their section edge to edge: no gap above or below, so a photo first
+     section also runs up underneath the navbar. They reach 2px past each
+     side and the section clips that, so no sliver of page shows at the
+     edge at fractional display scaling. */
+  .pager-page:has(> .pager-page-inner > :is(.hp-hero, .ab-cover-paged, .ab-vision-paged, .svc-page-wrap)) {
+    overflow-x: clip;
+  }
 
-.pager-progress {
-  position: absolute;
-  bottom: 12px;
-  left: 0;
-  right: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  z-index: 30;
-  pointer-events: none;
-}
+  .pager-page:has(> .pager-page-inner > :is(.hp-hero, .ab-cover-paged, .ab-vision-paged, .svc-page-wrap)) > .pager-page-inner {
+    padding-block: 0;
+  }
 
-.pager-dot {
-  pointer-events: auto;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  border: 2px solid var(--accent-border);
-  background: var(--surface);
-  cursor: pointer;
-  transition: background-color var(--transition), transform var(--transition);
-}
+  .pager-page-inner > :is(.hp-hero, .ab-cover-paged, .ab-vision-paged, .svc-page-wrap) {
+    margin-inline: calc(-1 * var(--section-x) - 2px);
+  }
 
-.pager-dot.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  transform: scale(1.2);
-}
+  .pager-page:first-child .pager-page-inner > :is(.hp-hero, .ab-cover-paged) {
+    min-height: 100dvh;
+  }
 
-.pager-caption {
-  margin-left: 10px;
-  font-size: 14px;
-  color: var(--text);
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 5px 16px;
-}
+  /* The divider line only separates text sections: next to a photo the
+     photo's own edge is the divider... */
+  .pager-page:has(> .pager-page-inner > :is(.hp-hero, .ab-cover-paged, .ab-vision-paged, .svc-page-wrap)) + .pager-page,
+  .pager-page + .pager-page:has(> .pager-page-inner > :is(.hp-hero, .ab-cover-paged, .ab-vision-paged, .svc-page-wrap)) {
+    border-top: 0;
+  }
 
-.pager-caption strong {
-  color: var(--accent-strong);
+  /* ...and where two photos meet, a slim brand-coloured bar. */
+  .pager-page:has(> .pager-page-inner > :is(.hp-hero, .ab-cover-paged, .ab-vision-paged, .svc-page-wrap))
+    + .pager-page:has(> .pager-page-inner > :is(.hp-hero, .ab-cover-paged, .ab-vision-paged, .svc-page-wrap)) {
+    border-top: 4px solid var(--accent);
+  }
+
+  /* Photo sections further down fill the screen below the navbar. */
+  .pager-page-inner > :is(.ab-vision-paged, .svc-page-wrap) {
+    min-height: calc(100dvh - var(--navbar-h));
+  }
 }
 
 /* Generic full-page section */
@@ -189,7 +113,7 @@
 .hp-hero {
   align-self: stretch;
   flex: 1;
-  margin: -20px calc(-1 * clamp(16px, 7vw, 110px)) -64px;
+  margin: 0 calc(-1 * var(--section-x));
   padding: 0;
   display: flex;
   align-items: center;
@@ -506,10 +430,8 @@
   }
 }
 
-/* Shop (pharmacy catalog) */
+/* Shop (pharmacy catalog) and pharmacy locations */
 
-/* .pager-page-inner centres its children on the cross axis, which shrink-wraps
-   them — without this the shop stays ~830px wide on a 1920px monitor. */
 .shop-page,
 .finder-section {
   width: 100%;
@@ -519,16 +441,10 @@
 
 .shop-page {
   text-align: left;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
 }
 
-/* These sections space their children with flex `gap`; the default margins
-   sit on top of that and, on a laptop, eat a whole row of cards. Let the gap
-   alone do the spacing and give the reclaimed height to the content. */
-.shop-page > *,
+.shop-page > .section-eyebrow,
+.shop-page > h2,
 .finder-section > .section-eyebrow,
 .finder-section .finder-heading h2 {
   margin-top: 0;
@@ -537,12 +453,10 @@
 
 /* Specificity has to match senior-ui.css's `.pager-page-inner > .hp-section`,
    which sets the roomier default gap. */
-.pager-page-inner > .hp-section.shop-page,
 .pager-page-inner > .hp-section.finder-section {
   gap: clamp(6px, 1.2vh, 18px);
 }
 
-.shop-page > h2,
 .finder-section .finder-heading h2 {
   font-size: clamp(24px, 3.6vh, 42px);
   line-height: 1.15;
@@ -550,10 +464,8 @@
 
 .shop-controls {
   display: flex;
-  gap: clamp(8px, 1vw, 12px);
+  gap: 12px;
   flex-wrap: wrap;
-  margin: 4px 0 clamp(8px, 1.4vh, 14px);
-  flex-shrink: 0;
 }
 
 .shop-branch-select,
@@ -568,13 +480,11 @@
 }
 
 .shop-branch-select {
-  flex: 1.2;
-  min-width: 260px;
+  flex: 1 1 300px;
 }
 
 .shop-search {
-  flex: 1;
-  min-width: 220px;
+  flex: 2 1 300px;
 }
 
 .shop-branch-select:focus,
@@ -584,54 +494,161 @@
   box-shadow: 0 0 0 3px var(--accent-bg);
 }
 
-.shop-cats {
+/* Three columns: categories | medicines | order. The side columns stay in
+   view while the medicine list scrolls with the page. */
+.shop-layout {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr) 290px;
+  grid-template-areas: 'side main cart';
+  gap: 28px;
+  align-items: start;
+}
+
+.shop-sidebar {
+  grid-area: side;
+  position: sticky;
+  top: calc(var(--navbar-h) + 16px);
+  max-height: calc(100dvh - var(--navbar-h) - 32px);
+  overflow-y: auto;
+}
+
+.shop-sidebar-title {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--text-soft);
+  margin: 0 0 10px 12px;
+}
+
+/* Phones only (mobile.css) */
+.shop-cats-toggle {
+  display: none;
+}
+
+.shop-cat-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
-  gap: clamp(6px, 0.7vw, 8px);
-  flex-wrap: wrap;
-  margin-bottom: clamp(10px, 1.8vh, 18px);
-  flex-shrink: 0;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .shop-cat {
-  font: inherit;
-  font-size: clamp(13px, 1.6vh, 15px);
-  font-weight: 600;
-  padding: clamp(6px, 1vh, 10px) clamp(12px, 1.2vw, 20px);
-  min-height: clamp(36px, 4.6vh, 46px);
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface);
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
   color: var(--text-h);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
   cursor: pointer;
-  transition: background-color var(--transition), border-color var(--transition), color var(--transition);
+  transition: background-color var(--transition), color var(--transition);
 }
 
 .shop-cat:hover {
-  border-color: var(--accent-border);
+  background: var(--accent-bg);
+}
+
+.shop-cat:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .shop-cat.active {
   background: var(--accent);
-  border-color: var(--accent);
   color: #fff;
 }
 
-.hp-products {
-  grid-template-columns: repeat(4, 1fr);
-}
-
-.shop-pagination {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(10px, 1.2vw, 16px);
+.shop-cat-icon {
+  display: inline-flex;
   flex-shrink: 0;
+  color: var(--accent);
 }
 
-.shop-pagination-label {
-  font-size: 14.5px;
-  color: var(--text);
+.shop-cat-name {
+  flex: 1;
+  line-height: 1.3;
+}
+
+.shop-cat-count {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-soft);
   font-variant-numeric: tabular-nums;
+}
+
+.shop-cat.active .shop-cat-icon,
+.shop-cat.active .shop-cat-count {
+  color: #fff;
+}
+
+.shop-main {
+  grid-area: main;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.shop-list-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.shop-list-title {
+  font-size: 20px;
+  margin: 0;
+  color: var(--text-h);
+}
+
+.shop-list-count,
+.shop-more-label {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.shop-popular {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* One row that scrolls sideways rather than wrapping into a second grid. */
+.shop-popular-row {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding-bottom: 6px;
+}
+
+.shop-popular-row > .product-card {
+  flex: 0 0 clamp(210px, 30%, 250px);
+  scroll-snap-align: start;
+}
+
+.shop-more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
 }
 
 /* Contact / footer page */
@@ -712,7 +729,7 @@
   flex: 1;
   height: auto;
   min-height: 0;
-  margin: -20px calc(-1 * clamp(16px, 7vw, 110px)) -64px;
+  margin: 0 calc(-1 * var(--section-x));
 }
 
 .ab-cover-paged .ab-cover-text {
@@ -751,7 +768,7 @@
 .ab-vision-paged {
   align-self: stretch;
   flex: 1;
-  margin: -20px calc(-1 * clamp(16px, 7vw, 110px)) -64px;
+  margin: 0 calc(-1 * var(--section-x));
   display: flex;
   align-items: center;
   padding: 24px clamp(24px, 8vw, 120px);
@@ -2236,57 +2253,22 @@ code {
 
 /* ---------- Pharmacy / shop ---------- */
 
-/* The shop is one screen: the grid takes whatever height is left over and
-   useGridFit sizes the page to match, so nothing ever needs a scrollbar. */
-.shop-layout {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: 1fr clamp(210px, 20vw, 300px);
-  gap: clamp(12px, 1.6vw, 24px);
-  align-items: stretch;
-  text-align: left;
-}
-
-.shop-main {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  min-width: 0;
-  gap: clamp(8px, 1.4vh, 16px);
-}
-
 .product-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: clamp(8px, 1.1vw, 16px);
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
 }
 
-/* Inside the shop the column count comes from useGridFit and the grid absorbs
-   the leftover height rather than growing past it. Rows keep their natural
-   height and stack from the top, so cards are never stretched to fill a tall
-   screen and never squeezed into clipping on a short one — spare space just
-   stays empty below the last row. */
-.shop-main .product-grid {
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-  grid-auto-rows: max-content;
-  align-content: start;
-}
-
+/* Text-only medicine card: icon + prescription tag, name, generic name,
+   stock, then price and Add on the bottom edge. */
 .product-card {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  padding: clamp(10px, 1.5vh, 18px) clamp(12px, 1vw, 18px);
+  padding: 16px 16px 14px;
   background: var(--surface);
   transition: box-shadow var(--transition), border-color var(--transition);
-  /* Cards fill their grid cell and lay their own contents out top-to-bottom,
-     so the price and Add button stay pinned to the bottom edge as they shrink. */
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
 }
 
 .product-card:hover {
@@ -2296,31 +2278,31 @@ code {
 
 .product-top {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  margin-bottom: clamp(6px, 1.2vh, 14px);
-  flex-shrink: 0;
+  gap: 8px;
+  margin-bottom: 12px;
 }
 
 .product-tile {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: clamp(28px, 3.6vh, 40px);
-  height: clamp(28px, 3.6vh, 40px);
+  width: 34px;
+  height: 34px;
   border-radius: var(--radius-md);
   background: var(--accent-bg);
   color: var(--accent);
   flex-shrink: 0;
 }
 
-/* Plain label, not a pill: the colour and caps already make it stand out. */
 .rx-chip {
-  font-size: clamp(10.5px, 1.2vh, 12px);
+  font-size: 12px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
   color: var(--warm-strong);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  padding: 2px 9px;
   white-space: nowrap;
 }
 
@@ -2331,29 +2313,25 @@ code {
 }
 
 .product-card h3 {
-  font-size: clamp(13.5px, 1.9vh, 16px);
-  margin: 0 0 2px;
+  font-size: 16px;
+  margin: 0 0 4px;
   color: var(--text-h);
-  line-height: 1.3;
+  line-height: 1.35;
 }
 
-.product-cat {
-  font-size: clamp(11px, 1.4vh, 13px);
-  margin: clamp(4px, 0.8vh, 8px) 0 clamp(6px, 1.2vh, 14px);
-  color: var(--accent);
-  font-weight: 600;
+.product-generic {
+  font-size: 14px;
+  margin: 0 0 12px;
+  color: var(--text-soft);
 }
 
 /* ---------- Per-branch stock on the medicine cards ---------- */
 
-/* Pushed to the bottom of the card so the price row stays on the baseline
-   whatever height the card ends up at. */
 .stock-line {
-  font-size: clamp(11px, 1.4vh, 13px);
+  font-size: 13.5px;
   font-weight: 600;
-  margin: 0 0 clamp(6px, 1vh, 12px);
+  margin: 0 0 10px;
   line-height: 1.4;
-  margin-top: auto;
 }
 
 .stock-ok {
@@ -2379,7 +2357,7 @@ code {
 
 /* Dim the card, but never the referral: that is what we want them to click. */
 .product-card.is-out h3,
-.product-card.is-out .product-cat,
+.product-card.is-out .product-generic,
 .product-card.is-out .product-price,
 .product-card.is-out .product-tile {
   opacity: 0.55;
@@ -2390,7 +2368,7 @@ code {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  flex-shrink: 0;
+  margin-top: auto;
 }
 
 .product-price {
@@ -2398,17 +2376,35 @@ code {
   color: var(--text-h);
 }
 
-/* The cart rides alongside the grid and scrolls itself if the order is long,
-   rather than pushing the page taller. */
+/* The order stays in view beside the list and scrolls itself if long. */
 .cart-panel {
+  grid-area: cart;
+  position: sticky;
+  top: calc(var(--navbar-h) + 16px);
+  max-height: calc(100dvh - var(--navbar-h) - 32px);
+  overflow-y: auto;
   border: 1px solid var(--border);
   border-radius: 16px;
-  padding: clamp(12px, 1.8vh, 20px) clamp(12px, 1vw, 20px);
+  padding: 18px 20px;
   background: var(--surface);
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  overflow-y: auto;
+}
+
+/* Laptop widths: the order box moves above the list so it stays easy to
+   reach, and the categories keep their own column. */
+@media (min-width: 861px) and (max-width: 1240px) {
+  .shop-layout {
+    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-areas:
+      'side cart'
+      'side main';
+  }
+
+  .cart-panel {
+    position: static;
+    max-height: none;
+  }
 }
 
 .cart-panel h3 {
@@ -2644,14 +2640,6 @@ code {
     padding: 72px 24px 80px;
   }
 
-  .shop-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .cart-panel {
-    position: static;
-    order: -1;
-  }
 }
 /* ---------- Hero slideshow background ---------- */
 
@@ -2714,7 +2702,7 @@ code {
 .hp-hero .hero-content {
   /* clean solid text box (like a PowerPoint text box) — NO backdrop blur,
      so the background photo stays razor-sharp everywhere */
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(250, 250, 252, 0.94);
   border: 1px solid rgba(255, 255, 255, 0.7);
   border-radius: 22px;
   padding: 34px 38px 36px;
@@ -2921,7 +2909,8 @@ code {
   background: url('/ls-stock-image2.jpg') center / cover no-repeat;
   align-self: stretch;
   flex: 1;
-  margin: -20px calc(-1 * clamp(16px, 7vw, 110px)) -64px;
+  margin: 0 calc(-1 * var(--section-x));
+  padding-block: clamp(40px, 6vh, 72px);
   display: flex;
   align-items: center;
   overflow: hidden;
@@ -3078,14 +3067,9 @@ code {
   position: relative;
 }
 
+/* No frosted panel here: it showed as a faint box on the plain page. */
 .ab-home::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: rgba(255, 255, 255, 0.62);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  z-index: 0;
+  content: none;
 }
 
 .ab-home > * {
@@ -3102,42 +3086,104 @@ code {
   text-align: left;
 }
 
-.fpage2-grid {
+/* Contact methods: one row of four, separated by thin rules (a list with
+   rules between items on phones), not four boxes. */
+.fpage2-contacts {
   display: grid;
-  grid-template-columns: 0.85fr 1.15fr;
-  gap: 24px;
-  align-items: start;
-  margin-bottom: 32px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 28px;
 }
 
-.fpage2-col {
-  display: flex;
-  flex-direction: column;
-}
-
-/* Contact methods read as one list separated by rules, not four boxes. */
 .cm-card {
   display: block;
-  border-bottom: 1px solid var(--border);
-  padding: 18px 0;
+  padding: 4px 24px;
+  border-left: 1px solid var(--border);
   text-decoration: none;
   color: inherit;
 }
 
 .cm-card:first-child {
-  padding-top: 4px;
+  padding-left: 0;
+  border-left: 0;
 }
 
-/* Side by side, start the list level with the form's heading
-   (the form card has 32px of inner padding). */
-@media (min-width: 861px) {
-  .fpage2-col {
-    padding-top: 32px;
+@media (max-width: 1100px) {
+  .fpage2-contacts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 24px;
+  }
+
+  .cm-card:nth-child(odd) {
+    padding-left: 0;
+    border-left: 0;
   }
 }
 
-.cm-card:last-child {
-  border-bottom: 0;
+@media (max-width: 860px) {
+  .fpage2-contacts {
+    grid-template-columns: 1fr;
+    row-gap: 0;
+  }
+
+  .cm-card,
+  .cm-card:nth-child(odd) {
+    padding: 18px 0;
+    border-left: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .cm-card:first-child {
+    padding-top: 4px;
+  }
+
+  .cm-card:last-child {
+    border-bottom: 0;
+  }
+}
+
+/* "Any concerns?" link to the Ask us page */
+.cm-ask-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: var(--radius-xl);
+  padding: 28px 36px;
+  margin-bottom: 16px;
+}
+
+.cm-ask-banner .cm-eyebrow {
+  color: var(--accent);
+}
+
+.cm-ask-banner h3 {
+  font-size: 19px;
+  font-weight: 700;
+  margin: 0;
+  max-width: 52ch;
+  color: var(--text-h);
+  line-height: 1.4;
+}
+
+.cm-ask-banner .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Ask us page */
+.ask-page {
+  max-width: 880px;
+}
+
+.ask-page > .section-eyebrow,
+.ask-page > h2,
+.ask-page > .section-sub {
+  margin-top: 0;
+  margin-bottom: 0;
 }
 
 a.cm-card:hover .cm-value,
@@ -3372,10 +3418,6 @@ a.cm-card:focus-visible .cm-value {
 }
 
 @media (max-width: 860px) {
-  .fpage2-grid {
-    grid-template-columns: 1fr;
-  }
-
   .cm-form-row,
   .cm-reason-grid {
     grid-template-columns: 1fr;
@@ -3385,10 +3427,12 @@ a.cm-card:focus-visible .cm-value {
     flex-direction: column;
   }
 
-  .cm-track-banner {
+  .cm-track-banner,
+  .cm-ask-banner {
     flex-direction: column;
     align-items: flex-start;
     text-align: left;
+    padding: 24px 22px;
   }
 }
 
@@ -3409,9 +3453,3 @@ a.cm-card:focus-visible .cm-value {
   color: #fff !important;
 }
 
-.pager-page-scroll .pager-page-inner {
-  overflow-y: auto;
-  justify-content: flex-start;
-  /* clear the fixed navbar so scrolling form content doesn't start under it */
-  padding-top: calc(var(--navbar-h) + 28px);
-}

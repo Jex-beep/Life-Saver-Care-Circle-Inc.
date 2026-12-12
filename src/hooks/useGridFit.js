@@ -6,10 +6,10 @@ const clamp = (min, value, max) => Math.min(max, Math.max(min, value))
  * Fits a card grid to the space it actually has instead of letting it
  * overflow into a scrollbar.
  *
- * The public pages are one screen each — nothing scrolls, you page across.
- * A fixed "8 per page" breaks that the moment the window is short: three
- * rows of cards need more room than a 720px-tall laptop leaves, so the last
- * row disappears under the pager. This measures the grid's box, works out
+ * The pharmacy catalog section is exactly one screen tall on desktop
+ * (Pager's `fit`). A fixed "8 per page" breaks that the moment the window is
+ * short: three rows of cards need more room than a 720px-tall laptop leaves,
+ * so the last row is cut off. This measures the grid's box, works out
  * how many whole cards fit across and down, and reports that as the page
  * size. Whatever doesn't fit becomes another page, which the shop already
  * has controls for.

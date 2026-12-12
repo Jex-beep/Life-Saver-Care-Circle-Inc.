@@ -246,3 +246,66 @@ export const CartIcon = (props) => (
     <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
   </Icon>
 )
+
+export const ChatIcon = (props) => (
+  <Icon {...props}>
+    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+  </Icon>
+)
+
+/* ---------- Medicine category icons (pharmacy catalog) ---------- */
+
+export const ThermometerIcon = (props) => (
+  <Icon {...props}>
+    <path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z" />
+  </Icon>
+)
+
+export const DropletIcon = (props) => (
+  <Icon {...props}>
+    <path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5S5 13 5 15a7 7 0 0 0 7 7z" />
+  </Icon>
+)
+
+export const WindIcon = (props) => (
+  <Icon {...props}>
+    <path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2" />
+    <path d="M9.6 4.6A2 2 0 1 1 11 8H2" />
+    <path d="M12.6 19.4A2 2 0 1 0 14 16H2" />
+  </Icon>
+)
+
+export const EyeIcon = (props) => (
+  <Icon {...props}>
+    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+    <circle cx="12" cy="12" r="3" />
+  </Icon>
+)
+
+export const LeafIcon = (props) => (
+  <Icon {...props}>
+    <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+    <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+  </Icon>
+)
+
+export const SparklesIcon = (props) => (
+  <Icon {...props}>
+    <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
+    <path d="M19 15v4M17 17h4" />
+  </Icon>
+)
+
+export const BugIcon = (props) => (
+  <Icon {...props}>
+    <rect width="8" height="12" x="8" y="7" rx="4" />
+    <path d="M12 7V5M9 4l1 2M15 4l-1 2M8 12H4M20 12h-4M8 16l-3 2M16 16l3 2M8 9 5 7M16 9l3-2" />
+  </Icon>
+)
+
+export const SoupIcon = (props) => (
+  <Icon {...props}>
+    <path d="M12 21a9 9 0 0 0 9-9H3a9 9 0 0 0 9 9Z" />
+    <path d="M7 21h10M9 8c0-1 1-1.5 1-2.5S9 4 9 3M14 8c0-1 1-1.5 1-2.5S14 4 14 3" />
+  </Icon>
+)

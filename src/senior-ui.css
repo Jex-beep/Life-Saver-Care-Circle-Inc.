@@ -9,27 +9,16 @@
      · Motion is meaningful and always respects reduced-motion
    ============================================================ */
 
-/* ---------- 1. Fill the viewport ----------
-   The pager centres each page, so a short section used to float in
-   the middle with dead bands above and below. Sections now claim the
-   full height and distribute their own content instead. */
+/* ---------- 1. Sections ----------
+   Sections take their content's height; the space between them is the
+   page-wide --section-gap (pages.css). Inside, children are spaced by gap. */
 
 .pager-page-inner > .hp-section,
 .pager-page-inner > .ab-section {
-  height: 100%;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
-  /* "safe": centred when it fits; when it is taller than the screen it
-     starts at the top instead of spilling up under the navbar. */
-  justify-content: safe center;
   gap: clamp(12px, 2vh, 28px);
-}
-
-/* About text panels: on short screens (e.g. a 1366×640 laptop) some are taller
-   than the space. Let only those scroll instead of being cut off; when the
-   content fits, there is no scrollbar and nothing changes. */
-.pager-page-inner:has(> .ab-section-paged) {
-  overflow-y: auto;
 }
 
 /* Grids inside a full-height section stretch to absorb leftover space */
@@ -74,7 +63,6 @@
   color: var(--text-soft);
 }
 
-.product-card .muted.small,
 .finder-item-loc {
   font-size: var(--text-sm);
 }
@@ -206,62 +194,6 @@
   font-weight: 700;
 }
 
-/* ---------- 6. Pager controls ----------
-   These are the single most important control on the site for an
-   older visitor: oversized, labelled, permanently visible. */
-
-.pager-nav {
-  min-height: 68px;
-  min-width: 116px;
-  font-size: var(--text-base);
-  font-weight: 700;
-  border: 2px solid var(--accent);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--accent-ink);
-  box-shadow: var(--shadow-lg);
-  transition: transform 200ms var(--ease-out), background 200ms ease, color 200ms ease;
-}
-
-.pager-nav:hover {
-  background: var(--accent);
-  color: #fff;
-  transform: translateY(-50%) scale(1.06);
-}
-
-.pager-nav:active {
-  transform: translateY(-50%) scale(0.98);
-}
-
-.pager-caption {
-  font-size: var(--text-sm);
-  color: var(--text);
-}
-
-.pager-caption strong {
-  color: var(--accent-ink);
-}
-
-/* Dots are navigation, so they need a real tap area around the visual dot */
-.pager-dot {
-  position: relative;
-  width: 15px;
-  height: 15px;
-  border: 2px solid var(--border-strong);
-}
-
-/* Invisible 53px hit area around the 15px visual dot */
-.pager-dot::after {
-  content: '';
-  position: absolute;
-  inset: -19px;
-}
-
-.pager-dot.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  transform: scale(1.25);
-}
 
 /* ---------- 7. Branch / pharmacy finder ---------- */
 
@@ -308,27 +240,6 @@
 }
 
 /* ---------- 8. Pharmacy catalog ---------- */
-
-.shop-cat {
-  min-height: 48px;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  border: 2px solid var(--border);
-  border-radius: var(--radius-pill);
-  padding-inline: 20px;
-  transition: background 180ms ease, border-color 180ms ease, color 180ms ease;
-}
-
-.shop-cat:hover {
-  border-color: var(--accent);
-  color: var(--accent-ink);
-}
-
-.shop-cat.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
 
 .product-card {
   border: 2px solid var(--border);
@@ -489,12 +400,7 @@ body::before {
   .btn:hover,
   .btn:active,
   .finder-item:hover,
-  .pager-nav:hover,
   .service-card:hover .service-icon {
     transform: none;
-  }
-
-  .pager-nav:hover {
-    transform: translateY(-50%);
   }
 }

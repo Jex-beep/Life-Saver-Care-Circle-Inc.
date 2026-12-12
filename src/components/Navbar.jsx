@@ -11,6 +11,7 @@ import {
   SearchIcon,
   CalendarIcon,
   MapPinIcon,
+  ChatIcon,
 } from './Icons.jsx'
 
 const NAV_LINKS = STATIC_MODE
@@ -26,6 +27,7 @@ const NAV_LINKS = STATIC_MODE
       { label: 'Yakap', to: '/branches', cls: 'nav-yakap', Icon: HeartPulseIcon, hint: 'Primary care clinics' },
       { label: 'Gamot', to: '/pharmacy', cls: 'nav-gamot', Icon: PillIcon, hint: 'Partner pharmacies' },
       { label: 'Track', to: '/track', Icon: SearchIcon, hint: 'Check a reference number' },
+      { label: 'Ask us', to: '/ask', Icon: ChatIcon, hint: 'Questions for the care desk' },
     ]
 
 export default function Navbar() {

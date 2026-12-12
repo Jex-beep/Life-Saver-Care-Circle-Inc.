@@ -14,65 +14,39 @@
    ============================================================ */
 
 @media (max-width: 860px) {
-  /* ---------- Let the document scroll again ---------- */
+  /* ---------- No sideways overflow ---------- */
 
-  /* index.css locks the document for the desktop paged layout
-     (`body { overflow: hidden }`) — undo that so phones scroll normally.
-     `clip` on the x-axis (not `hidden`) avoids turning the page into a
+  /* `clip` on the x-axis (not `hidden`) avoids turning the page into a
      scroll container, leaving vertical scrolling untouched. */
   html {
     overflow-x: clip;
   }
 
   body {
-    overflow: visible;
     overflow-x: clip;
-    overscroll-behavior-y: auto;
   }
 
   :root {
     font-size: 17.5px;
   }
 
+  /* ---------- Sections: compact, banded, natural height ---------- */
+
+  /* Same rule as desktop (one gap between sections, a line in the middle
+     of it), with phone-sized values. Alternate sections get a soft band. */
   .pub-shell {
-    height: auto;
-    min-height: 100dvh;
-    display: block;
-  }
-
-  .pub-shell > main {
-    overflow: visible;
-    min-height: 0;
-  }
-
-  /* ---------- Pages become one vertical scroll ---------- */
-
-  .pager {
-    height: auto;
-    overflow: visible;
-  }
-
-  .pager-track {
-    display: flex;
-    flex-direction: column;
-    height: auto;
-    /* never slide sideways on a phone, whatever --page holds */
-    transform: none !important;
-    transition: none;
+    --section-gap: 64px;
+    --section-x: 18px;
   }
 
   .pager-page {
-    width: 100%;
-    height: auto;
-    flex-shrink: 1;
-    overflow: visible;
-    padding: 34px 18px 38px;
-    border-top: 1px solid var(--border);
+    display: block;
+    padding: calc(var(--section-gap) / 2) var(--section-x);
   }
 
+  /* the sticky navbar sits right above the first section */
   .pager-page:first-child {
-    border-top: none;
-    padding-top: 0;
+    padding-top: 20px;
   }
 
   .pager-page:nth-child(even) {
@@ -81,16 +55,8 @@
 
   .pager-page-inner,
   .pager-page-scroll .pager-page-inner {
-    height: auto;
     display: block;
-    overflow: visible;
     padding: 0;
-  }
-
-  /* Desktop pager chrome has no place here */
-  .pager-nav,
-  .pager-progress {
-    display: none !important;
   }
 
   /* ---------- Navbar ---------- */
@@ -441,7 +407,6 @@
 
   .services-grid,
   .hp-services,
-  .hp-products,
   .facilities-grid,
   .hp-facilities,
   .ann-grid,
@@ -449,26 +414,6 @@
   .fpage-tiles {
     grid-template-columns: 1fr !important;
     gap: 14px;
-  }
-
-  /* On desktop the shop fits itself into one screen — fixed height, grid
-     clipped to the space it has. Here the page is one long scroll instead,
-     so release every one of those constraints or the catalog gets cut off. */
-  .shop-page,
-  .shop-main,
-  .shop-layout,
-  .cart-panel {
-    display: block;
-    height: auto;
-    min-height: 0;
-    max-width: none;
-    overflow: visible;
-  }
-
-  .shop-main .product-grid {
-    display: grid;
-    overflow: visible;
-    grid-auto-rows: auto;
   }
 
   .finder-section {
@@ -498,6 +443,11 @@
   }
 
   /* ---------- About ---------- */
+
+  .svc-page-wrap {
+    margin: 0;
+    border-radius: var(--radius-lg);
+  }
 
   .ab-cover-paged {
     margin: 0;
@@ -634,8 +584,11 @@
 
   /* ---------- Pharmacy shop ---------- */
 
+  /* One column: categories (behind a button), the medicines, then the order. */
   .shop-layout {
-    display: block;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
   }
 
   .shop-controls {
@@ -646,39 +599,90 @@
   .shop-search {
     width: 100%;
     min-width: 0;
+    flex: none;
     font-size: 17px;
   }
 
-  .shop-cats {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-bottom: 6px;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
+  .shop-sidebar {
+    width: 100%;
+    position: static;
+    max-height: none;
+    overflow: visible;
   }
 
-  .shop-cats::-webkit-scrollbar {
+  .shop-sidebar-title {
     display: none;
   }
 
+  .shop-cats-toggle {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 52px;
+    padding: 10px 16px;
+    border: 2px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    color: var(--text-h);
+    font: inherit;
+    font-size: 17px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .shop-cats-toggle > span {
+    flex: 1;
+    text-align: left;
+  }
+
+  .shop-cats-toggle em {
+    font-style: normal;
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  .shop-cats-chevron {
+    transition: transform var(--transition);
+  }
+
+  .shop-cats-chevron.is-open {
+    transform: rotate(180deg);
+  }
+
+  .shop-cat-list {
+    display: none;
+    margin-top: 8px;
+    padding: 6px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+  }
+
+  .shop-cat-list.is-open {
+    display: flex;
+  }
+
   .shop-cat {
-    flex-shrink: 0;
     min-height: 50px;
     font-size: 16px;
   }
 
+  .shop-popular-row > .product-card {
+    flex-basis: 78%;
+  }
+
+  .product-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .shop-more .btn {
+    width: 100%;
+  }
+
   .cart-panel {
     position: static;
-    margin-top: 20px;
-  }
-
-  .shop-pagination {
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .shop-pagination .btn {
-    width: 100%;
+    max-height: none;
   }
 
   /* ---------- Booking ---------- */

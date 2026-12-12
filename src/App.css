@@ -5,8 +5,11 @@
   --navbar-h: 76px;
 }
 
+/* Fixed, so the menu stays in reach as the page scrolls. It floats over the
+   top of each section, which pads itself to clear it (pages.css). Phones use
+   a sticky bar instead (mobile.css). */
 .navbar {
-  position: absolute;
+  position: fixed;
   top: 0;
   left: 0;
   right: 0;
@@ -24,19 +27,7 @@
   position: relative;  
 }
 
-.pager-page-inner {
-  padding: calc(var(--navbar-h) + 20px) clamp(16px, 7vw, 110px) 64px;
-}
-
-.pager-page-scroll .pager-page-inner {
-  padding-top: calc(var(--navbar-h) + 28px);
-}
-
-.hp-hero,
-.ab-cover-paged,
-.ab-vision-paged {
-  margin: calc(-1 * (var(--navbar-h) + 20px)) calc(-1 * clamp(16px, 7vw, 110px)) -64px;
-}
+/* Section spacing and the photo sections' offsets live in pages.css. */
 
 @media (max-width: 860px) {
   .nav-links {

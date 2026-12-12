@@ -13,6 +13,7 @@ import Inquiries from './Inquiries.jsx'
 import Schedule from './Schedule.jsx'
 import Settings from './Settings.jsx'
 import Manage from './Manage.jsx'
+import Reports from './Reports.jsx'
 import '../../admin.css'
 
 const AdminContext = createContext(null)
@@ -57,6 +58,7 @@ export default function AdminRoutes() {
             <Route path="capacity" element={<Capacity />} />
             <Route path="inventory" element={<Inventory />} />
             <Route path="schedule" element={<Schedule />} />
+            <Route path="reports" element={value.isManager ? <Reports /> : <Navigate to="/admin" replace />} />
             <Route path="settings" element={value.isManager ? <Settings /> : <Navigate to="/admin" replace />} />
             <Route path="announcements" element={value.isSuper ? <Announcements /> : <Navigate to="/admin" replace />} />
             <Route path="inquiries" element={value.isSuper ? <Inquiries /> : <Navigate to="/admin" replace />} />

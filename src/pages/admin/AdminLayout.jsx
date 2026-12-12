@@ -11,6 +11,7 @@ import {
   BoxIcon,
   MegaphoneIcon,
   MailIcon,
+  FileTextIcon,
   LogOutIcon,
 } from '../../components/Icons.jsx'
 
@@ -20,6 +21,7 @@ const PAGE_TITLES = {
   '/admin/orders': 'Pharmacy Orders',
   '/admin/capacity': 'Capacity & Sessions',
   '/admin/inventory': 'Medicine Stock',
+  '/admin/reports': 'Inventory Reports',
   '/admin/schedule': 'Weekly Schedule',
   '/admin/settings': 'Branch Settings',
   '/admin/announcements': 'Announcements',
@@ -76,6 +78,7 @@ export default function AdminLayout() {
           <NavItem to="/admin/bookings" Icon={CalendarIcon}>Bookings</NavItem>
           <NavItem to="/admin/orders" Icon={PillIcon}>Orders</NavItem>
           <NavItem to="/admin/inventory" Icon={BoxIcon}>Medicine Stock</NavItem>
+          {isManager && <NavItem to="/admin/reports" Icon={FileTextIcon}>Reports</NavItem>}
           <NavItem to="/admin/capacity" Icon={GaugeIcon}>Capacity</NavItem>
           {isSuper && <NavItem to="/admin/inquiries" Icon={MailIcon}>Inquiries</NavItem>}
         </nav>

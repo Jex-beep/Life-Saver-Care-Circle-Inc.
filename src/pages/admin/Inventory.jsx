@@ -24,6 +24,24 @@ const REASON_LABELS = {
   returned: 'Returned',
 }
 
+/* Stock levels the list can be narrowed to. */
+const LEVELS = [
+  { value: '', label: 'All stock levels' },
+  { value: 'needs', label: 'Needs restocking (low or out)' },
+  { value: 'low', label: 'Low stock' },
+  { value: 'out', label: 'Out of stock' },
+  { value: 'ok', label: 'In stock' },
+]
+
+function matchesLevel(state, level) {
+  if (!level) return true
+  if (level === 'needs') return state !== 'ok'
+  return state === level
+}
+
+/* The day a time falls on in the Philippines, as YYYY-MM-DD. */
+const phDay = (iso) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' })
+
 /* What a handler is allowed to record — all of these take stock down. */
 const HANDLER_REASONS = ['walkin_sale', 'expired', 'damaged']
 const MANAGER_REASONS = ['walkin_sale', 'adjustment', 'expired', 'damaged', 'returned']
@@ -102,6 +120,8 @@ function BranchStock({ canStockIn, branchId }) {
   const [rows, setRows] = useState([])
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
+  const [category, setCategory] = useState('')
+  const [level, setLevel] = useState('')
   const [loading, setLoading] = useState(true)
 
   const load = useCallback(() => {
@@ -119,13 +139,28 @@ function BranchStock({ canStockIn, branchId }) {
 
   useEffect(load, [load])
 
+  const categories = useMemo(
+    () => [...new Set(rows.map((r) => r.products?.category).filter(Boolean))].sort(),
+    [rows]
+  )
+
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase()
-    if (!term) return rows
-    return rows.filter((r) =>
-      `${r.products?.name} ${r.products?.generic_name} ${r.products?.category}`.toLowerCase().includes(term)
+    return rows.filter(
+      (r) =>
+        (!term ||
+          `${r.products?.name} ${r.products?.generic_name} ${r.products?.category}`.toLowerCase().includes(term)) &&
+        (!category || r.products?.category === category) &&
+        matchesLevel(stockState(r), level)
     )
-  }, [rows, search])
+  }, [rows, search, category, level])
+
+  const filtering = Boolean(search || category || level)
+  function clearFilters() {
+    setSearch('')
+    setCategory('')
+    setLevel('')
+  }
 
   const lowCount = rows.filter((r) => stockState(r) !== 'ok').length
 
@@ -146,7 +181,7 @@ function BranchStock({ canStockIn, branchId }) {
 
       {canStockIn && <AddMedicine branchId={branchId} onAdded={load} onError={setError} />}
 
-      <div className="inv-toolbar">
+      <div className="filter-bar">
         <label className="inv-search">
           <SearchIcon size={16} />
           <input
@@ -157,12 +192,31 @@ function BranchStock({ canStockIn, branchId }) {
             aria-label="Search this branch's medicines"
           />
         </label>
-        {lowCount > 0 && (
-          <span className="inv-alert">
-            {lowCount} {lowCount === 1 ? 'medicine needs' : 'medicines need'} restocking
-          </span>
+        <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category">
+          <option value="">All categories</option>
+          {categories.map((c) => (
+            <option key={c} value={c}>{c}</option>
+          ))}
+        </select>
+        <select value={level} onChange={(e) => setLevel(e.target.value)} aria-label="Stock level">
+          {LEVELS.map((l) => (
+            <option key={l.value} value={l.value}>{l.label}</option>
+          ))}
+        </select>
+        {filtering && (
+          <button type="button" className="link-btn" onClick={clearFilters}>Clear filters</button>
+        )}
+        {lowCount > 0 && level !== 'needs' && (
+          <button type="button" className="inv-alert" onClick={() => setLevel('needs')}>
+            {lowCount} {lowCount === 1 ? 'medicine needs' : 'medicines need'} restocking · show
+          </button>
         )}
       </div>
+      {filtering && rows.length > 0 && (
+        <p className="adm-count">
+          Showing {filtered.length} of {rows.length} medicines
+        </p>
+      )}
 
       {rows.length === 0 && (
         <p className="adm-empty">
@@ -173,7 +227,7 @@ function BranchStock({ canStockIn, branchId }) {
         </p>
       )}
 
-      {rows.length > 0 && (
+      {filtered.length > 0 && (
         <table className="admin-table inv-table">
           <thead>
             <tr>
@@ -220,7 +274,12 @@ function BranchStock({ canStockIn, branchId }) {
           </tbody>
         </table>
       )}
-      {filtered.length === 0 && rows.length > 0 && <p className="adm-empty">No medicine matches "{search}".</p>}
+      {filtered.length === 0 && rows.length > 0 && (
+        <p className="adm-empty">
+          No medicine matches these filters.{' '}
+          <button type="button" className="link-btn" onClick={clearFilters}>Clear filters</button>
+        </p>
+      )}
     </>
   )
 }
@@ -338,6 +397,7 @@ function AddMedicine({ branchId, onAdded, onError }) {
 
 function NetworkStock() {
   const [search, setSearch] = useState('')
+  const [branch, setBranch] = useState('')
   const [rows, setRows] = useState([])
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -355,9 +415,11 @@ function NetworkStock() {
 
   const grouped = useMemo(() => {
     const term = search.trim().toLowerCase()
-    const matching = term
-      ? rows.filter((r) => `${r.medicine} ${r.generic_name}`.toLowerCase().includes(term))
-      : rows
+    const matching = rows.filter(
+      (r) =>
+        (!term || `${r.medicine} ${r.generic_name}`.toLowerCase().includes(term)) &&
+        (!branch || String(r.branch_id) === branch)
+    )
     const map = new Map()
     for (const row of matching) {
       if (!map.has(row.product_id)) {
@@ -366,29 +428,48 @@ function NetworkStock() {
       map.get(row.product_id).branches.push(row)
     }
     return [...map.values()]
-  }, [rows, search])
+  }, [rows, search, branch])
+
+  const branchOptions = useMemo(() => {
+    const map = new Map()
+    for (const r of rows) map.set(String(r.branch_id), r.branch_name)
+    return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1]))
+  }, [rows])
 
   return (
     <>
       {error && <p className="error-box">{error}</p>}
-      <p className="muted">
+      <p className="adm-intro">
         Every branch holding stock right now. Use this to tell a patient where they can get what you are out of.
       </p>
 
-      <label className="inv-search">
-        <SearchIcon size={16} />
-        <input
-          type="search"
-          placeholder="Search a medicine across all branches…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          aria-label="Search medicines across all branches"
-        />
-      </label>
+      <div className="filter-bar">
+        <label className="inv-search">
+          <SearchIcon size={16} />
+          <input
+            type="search"
+            placeholder="Search a medicine across all branches…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label="Search medicines across all branches"
+          />
+        </label>
+        <select value={branch} onChange={(e) => setBranch(e.target.value)} aria-label="Branch">
+          <option value="">All branches</option>
+          {branchOptions.map(([id, name]) => (
+            <option key={id} value={id}>{name}</option>
+          ))}
+        </select>
+        {(search || branch) && (
+          <button type="button" className="link-btn" onClick={() => { setSearch(''); setBranch('') }}>
+            Clear filters
+          </button>
+        )}
+      </div>
 
       {loading && <p className="adm-empty">Loading stock at all branches…</p>}
       {!loading && grouped.length === 0 && (
-        <p className="adm-empty">{search ? `No branch currently has "${search}".` : 'No branch has stock on hand yet.'}</p>
+        <p className="adm-empty">{search || branch ? 'No branch matches these filters.' : 'No branch has stock on hand yet.'}</p>
       )}
 
       <div className="inv-network">
@@ -424,37 +505,97 @@ function NetworkStock() {
 function StockHistory({ branchId }) {
   const [rows, setRows] = useState([])
   const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [reason, setReason] = useState('')
+
+  const badRange = Boolean(from && to && from > to)
 
   useEffect(() => {
-    const q = branchId ? `?branch_id=${branchId}` : ''
-    adminApi.get(`/stock-movements${q}`).then(setRows).catch((e) => setError(e.message))
-  }, [branchId])
+    if (badRange) return
+    const q = new URLSearchParams()
+    if (branchId) q.set('branch_id', branchId)
+    if (from) q.set('from', from)
+    if (to) q.set('to', to)
+    setLoading(true)
+    adminApi
+      .get(`/stock-movements?${q}`)
+      .then((data) => {
+        setRows(data)
+        setError('')
+      })
+      .catch((e) => setError(e.message))
+      .finally(() => setLoading(false))
+  }, [branchId, from, to, badRange])
 
-  if (error) return <p className="error-box">{error}</p>
-  if (rows.length === 0) return <p className="adm-empty">No stock changes recorded yet.</p>
+  /* Also narrowed here, so the range works even against an older server. */
+  const shown = rows.filter((m) => {
+    const day = phDay(m.created_at)
+    return (!from || day >= from) && (!to || day <= to) && (!reason || m.reason === reason)
+  })
+  const filtering = Boolean(from || to || reason)
 
   return (
-    <table className="admin-table">
-      <thead>
-        <tr><th>When</th><th>Medicine</th><th>Change</th><th>Left</th><th>Reason</th><th>By</th></tr>
-      </thead>
-      <tbody>
-        {rows.map((m) => (
-          <tr key={m.id}>
-            <td className="muted small">{new Date(m.created_at).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</td>
-            <td>{m.products?.name}</td>
-            <td className={m.delta > 0 ? 'delta-in' : 'delta-out'}>{m.delta > 0 ? `+${m.delta}` : m.delta}</td>
-            <td>{m.stock_after}</td>
-            <td>
-              {REASON_LABELS[m.reason] || m.reason}
-              {m.order_reference && <code className="small"> {m.order_reference}</code>}
-              {m.note && <div className="muted small">{m.note}</div>}
-            </td>
-            <td className="muted small">{m.admins?.display_name || 'Website'}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <>
+      <div className="filter-bar">
+        <label className="filter-field">
+          From
+          <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
+        </label>
+        <label className="filter-field">
+          To
+          <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
+        </label>
+        <select value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Reason">
+          <option value="">All reasons</option>
+          {Object.entries(REASON_LABELS).map(([value, label]) => (
+            <option key={value} value={value}>{label}</option>
+          ))}
+        </select>
+        {filtering && (
+          <button type="button" className="link-btn" onClick={() => { setFrom(''); setTo(''); setReason('') }}>
+            Clear filters
+          </button>
+        )}
+      </div>
+      <p className="adm-count">
+        {from || to
+          ? `Showing ${shown.length} ${shown.length === 1 ? 'change' : 'changes'} ${from ? `from ${from}` : ''}${from && to ? ' ' : ''}${to ? `to ${to}` : ''}.`
+          : 'Showing the latest 100 changes. Pick dates to look further back.'}
+      </p>
+
+      {error && <p className="error-box">{error}</p>}
+      {badRange && <p className="error-box">The "From" date is after the "To" date.</p>}
+      {!badRange && loading && rows.length === 0 && <p className="adm-empty">Loading stock history…</p>}
+      {!badRange && !loading && shown.length === 0 && (
+        <p className="adm-empty">{filtering ? 'No stock changes in this range.' : 'No stock changes recorded yet.'}</p>
+      )}
+
+      {!badRange && shown.length > 0 && (
+        <table className="admin-table">
+          <thead>
+            <tr><th>When</th><th>Medicine</th><th>Change</th><th>Left</th><th>Reason</th><th>By</th></tr>
+          </thead>
+          <tbody>
+            {shown.map((m) => (
+              <tr key={m.id}>
+                <td className="muted small">{new Date(m.created_at).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</td>
+                <td>{m.products?.name}</td>
+                <td className={m.delta > 0 ? 'delta-in' : 'delta-out'}>{m.delta > 0 ? `+${m.delta}` : m.delta}</td>
+                <td>{m.stock_after}</td>
+                <td>
+                  {REASON_LABELS[m.reason] || m.reason}
+                  {m.order_reference && <code className="small"> {m.order_reference}</code>}
+                  {m.note && <div className="muted small">{m.note}</div>}
+                </td>
+                <td className="muted small">{m.admins?.display_name || 'Website'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </>
   )
 }
 

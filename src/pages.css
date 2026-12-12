@@ -50,20 +50,20 @@
     padding-top: calc(var(--navbar-h) + var(--section-gap) / 2);
   }
 
-  /* Photo sections (home hero, What we offer, About cover and vision) fill
+  /* Photo sections (home hero, About cover and vision) fill
      their section edge to edge: no gap above or below, so a photo first
      section also runs up underneath the navbar. They reach 2px past each
      side and the section clips that, so no sliver of page shows at the
      edge at fractional display scaling. */
-  .pager-page:has(> .pager-page-inner > :is(.hp-hero, .ab-cover-paged, .ab-vision-paged, .svc-page-wrap)) {
+  .pager-page:has(> .pager-page-inner > :is(.hp-hero, .ab-cover-paged, .ab-vision-paged)) {
     overflow-x: clip;
   }
 
-  .pager-page:has(> .pager-page-inner > :is(.hp-hero, .ab-cover-paged, .ab-vision-paged, .svc-page-wrap)) > .pager-page-inner {
+  .pager-page:has(> .pager-page-inner > :is(.hp-hero, .ab-cover-paged, .ab-vision-paged)) > .pager-page-inner {
     padding-block: 0;
   }
 
-  .pager-page-inner > :is(.hp-hero, .ab-cover-paged, .ab-vision-paged, .svc-page-wrap) {
+  .pager-page-inner > :is(.hp-hero, .ab-cover-paged, .ab-vision-paged) {
     margin-inline: calc(-1 * var(--section-x) - 2px);
   }
 
@@ -73,19 +73,19 @@
 
   /* The divider line only separates text sections: next to a photo the
      photo's own edge is the divider... */
-  .pager-page:has(> .pager-page-inner > :is(.hp-hero, .ab-cover-paged, .ab-vision-paged, .svc-page-wrap)) + .pager-page,
-  .pager-page + .pager-page:has(> .pager-page-inner > :is(.hp-hero, .ab-cover-paged, .ab-vision-paged, .svc-page-wrap)) {
+  .pager-page:has(> .pager-page-inner > :is(.hp-hero, .ab-cover-paged, .ab-vision-paged)) + .pager-page,
+  .pager-page + .pager-page:has(> .pager-page-inner > :is(.hp-hero, .ab-cover-paged, .ab-vision-paged)) {
     border-top: 0;
   }
 
   /* ...and where two photos meet, a slim brand-coloured bar. */
-  .pager-page:has(> .pager-page-inner > :is(.hp-hero, .ab-cover-paged, .ab-vision-paged, .svc-page-wrap))
-    + .pager-page:has(> .pager-page-inner > :is(.hp-hero, .ab-cover-paged, .ab-vision-paged, .svc-page-wrap)) {
+  .pager-page:has(> .pager-page-inner > :is(.hp-hero, .ab-cover-paged, .ab-vision-paged))
+    + .pager-page:has(> .pager-page-inner > :is(.hp-hero, .ab-cover-paged, .ab-vision-paged)) {
     border-top: 4px solid var(--accent);
   }
 
   /* Photo sections further down fill the screen below the navbar. */
-  .pager-page-inner > :is(.ab-vision-paged, .svc-page-wrap) {
+  .pager-page-inner > .ab-vision-paged {
     min-height: calc(100dvh - var(--navbar-h));
   }
 }
@@ -3154,24 +3154,15 @@ code {
   }
 }
 
-/* ---------- Services page background (matches hero treatment) ---------- */
+/* ---------- What we offer (home) — a plain text section ---------- */
 
 .svc-page-wrap {
-  background: url('/ls-stock-image2.jpg') center / cover no-repeat;
   align-self: stretch;
-  flex: 1;
-  margin: 0 calc(-1 * var(--section-x));
-  padding-block: clamp(40px, 6vh, 72px);
-  display: flex;
-  align-items: center;
-  overflow: hidden;
+  width: 100%;
 }
 
 .svc-page-inner {
-  position: relative;
-  z-index: 3;
   width: 100%;
-  padding: 24px clamp(24px, 6vw, 90px) 40px;
 }
 
 /* ---------- About (editorial layout, home page version) ---------- */

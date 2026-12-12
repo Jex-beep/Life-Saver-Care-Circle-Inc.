@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { STATIC_MODE } from '../config.js'
 import { api } from '../api.js'
-import Aurora from '../components/bits/Aurora.jsx'
 import BlurText from '../components/bits/BlurText.jsx'
 import CountUp from '../components/bits/CountUp.jsx'
 import Pager from '../components/Pager.jsx'
@@ -153,16 +152,7 @@ function ServicesPage() {
   const service = SERVICES[selected]
 
   return (
-    <div className="hero-wrap svc-page-wrap">
-      <div className="hero-aurora">
-        <Aurora
-          colorStops={['#6c70d6', '#ff9a3d', '#e8384f']}
-          amplitude={1.1}
-          blend={0.55}
-          speed={0.8}
-        />
-      </div>
-
+    <div className="svc-page-wrap">
       <div className="hp-section svc-page-inner">
         <span className="section-eyebrow">What we offer</span>
 
@@ -216,11 +206,11 @@ function ServicesPage() {
 
               {STATIC_MODE ? (
                 <Link to="/branches" className="btn btn-primary">
-                  Book this service
+                  Book a Service
                 </Link>
               ) : (
                 <Link to="/book" className="btn btn-primary">
-                  Book this service
+                  Book a Service
                 </Link>
               )}
             </div>

@@ -9,6 +9,13 @@
   --ok: #22a55c;
   --warn: #d97706;
   --danger: #c62840;
+  /* Shared admin colours and sizes: change them here, not in the rules below. */
+  --adm-accent: #d63e18;
+  --adm-accent-soft: #fff1ec;
+  --adm-ok-ink: #1f7a4d;
+  --adm-line: #d8d4cd;
+  --adm-ink-soft: #5a5f6e;
+  --adm-h2-size: 17px;
 }
 
 .mono {
@@ -432,7 +439,7 @@
 }
 
 .adm-panel-head h2 {
-  font-size: 17px;
+  font-size: var(--adm-h2-size);
   margin: 0;
 }
 
@@ -868,12 +875,12 @@
 .tabs .tab:hover { color: var(--text-h); }
 
 .tabs .tab.active {
-  color: #d63e18;
-  border-bottom-color: #d63e18;
+  color: var(--adm-accent);
+  border-bottom-color: var(--adm-accent);
 }
 
 .tabs .tab:focus-visible {
-  outline: 2px solid #d63e18;
+  outline: 2px solid var(--adm-accent);
   outline-offset: -2px;
 }
 
@@ -893,7 +900,7 @@
 
 .adm-main > h2 {
   margin: 0;
-  font-size: 17px;
+  font-size: var(--adm-h2-size);
 }
 
 .adm-main > .admin-table,
@@ -1048,7 +1055,7 @@
 
 .stock-pill-ok {
   background: rgba(52, 168, 108, 0.12);
-  color: #1f7a4d;
+  color: var(--adm-ok-ink);
 }
 
 .stock-pill-low {
@@ -1074,7 +1081,7 @@
 }
 
 .delta-in {
-  color: #1f7a4d;
+  color: var(--adm-ok-ink);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -1220,7 +1227,7 @@
 
 .map-set {
   font-weight: 700;
-  color: #1f7a4d;
+  color: var(--adm-ok-ink);
 }
 
 .map-unset {
@@ -1272,10 +1279,16 @@
   color: var(--text);
 }
 
-.adm-section-title,
-.adm-main > h2,
 .adm-main h3 {
   font-size: 16px;
+  margin: 0;
+  color: var(--text-h);
+}
+
+/* One size for every section heading in the console. */
+.adm-section-title,
+.adm-main > h2 {
+  font-size: var(--adm-h2-size);
   margin: 0;
   color: var(--text-h);
 }
@@ -1728,7 +1741,7 @@
 }
 
 .adm-main .report-table tr.block-shade td {
-  background: #fff1ec;
+  background: var(--adm-accent-soft);
 }
 
 .adm-main .report-table tr.block-start td {
@@ -1779,11 +1792,11 @@
   cursor: pointer;
 }
 .activity-tabs button.is-active {
-  color: #d63e18;
-  border-bottom-color: #d63e18;
+  color: var(--adm-accent);
+  border-bottom-color: var(--adm-accent);
 }
 .activity-tabs button:focus-visible {
-  outline: 2px solid #d63e18;
+  outline: 2px solid var(--adm-accent);
   outline-offset: -2px;
 }
 .filter-field {
@@ -1808,7 +1821,7 @@
 .activity-badge.is-warn { background: #fff3dc; color: #8a5300; }
 .activity-badge.is-bad { background: #fde8e4; color: #a12a10; }
 .activity-target { font-weight: 600; }
-.activity-details { color: #5a5f6e; font-size: 13px; }
+.activity-details { color: var(--adm-ink-soft); font-size: 13px; }
 .notice-box {
   /* Same amber note as .staffing-note: one notice style across the console. */
   border: 1px solid rgba(232, 152, 31, 0.35);
@@ -1845,7 +1858,7 @@
   white-space: nowrap;
   border: 0;
 }
-.req { color: #d63e18; }
+.req { color: var(--adm-accent); }
 .field-optional { font-weight: 400; color: #7a7f8c; }
 .account-add { display: grid; gap: 14px; margin-bottom: 18px; }
 .account-fields .field-narrow input { max-width: 120px; }
@@ -1865,10 +1878,10 @@
 .accounts-table .row-actions { flex-wrap: wrap; }
 .edit-name { display: grid; grid-template-columns: 1fr 64px 1fr 72px; gap: 6px; min-width: 360px; }
 .edit-name input,
-.accounts-table select { font: inherit; padding: 6px 8px; border: 1px solid #d8d4cd; border-radius: 8px; }
+.accounts-table select { font: inherit; padding: 6px 8px; border: 1px solid var(--adm-line); border-radius: 8px; }
 .issued-password {
   border: 1px solid #f2b8a6;
-  background: #fff1ec;
+  background: var(--adm-accent-soft);
   border-radius: 12px;
   padding: 14px 16px;
   margin-bottom: 16px;
@@ -1881,7 +1894,7 @@
   padding: 4px 10px;
   background: #fff;
   border-radius: 8px;
-  border: 1px dashed #d63e18;
+  border: 1px dashed var(--adm-accent);
 }
 .password-form { max-width: 520px; display: grid; gap: 14px; }
 .password-fields { grid-template-columns: 1fr; }

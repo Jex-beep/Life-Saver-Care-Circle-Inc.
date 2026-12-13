@@ -6,6 +6,7 @@ export default function AdminLogin() {
   const { login } = useAdmin()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -34,7 +35,18 @@ export default function AdminLogin() {
         </label>
         <label>
           Password
-          <input required type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <span className="password-input">
+            <input
+              required
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <button type="button" className="password-toggle" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}>
+              {showPassword ? 'Hide' : 'Show'}
+            </button>
+          </span>
         </label>
         <button type="submit" className="btn btn-primary" disabled={loading}>
           {loading ? 'Signing in…' : 'Sign In'}

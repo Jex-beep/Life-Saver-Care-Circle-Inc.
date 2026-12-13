@@ -28,15 +28,14 @@ const REASON_LABELS = {
 /* Stock levels the list can be narrowed to. */
 const LEVELS = [
   { value: '', label: 'All stock levels' },
-  { value: 'needs', label: 'Needs restocking (low or out)' },
-  { value: 'low', label: 'Low stock' },
+  /* Same rule as the dashboard's "Low on stock" card: some stock left, at or below the restock level. */
+  { value: 'low', label: 'Low stock (needs restocking)' },
   { value: 'out', label: 'Out of stock' },
   { value: 'ok', label: 'In stock' },
 ]
 
 function matchesLevel(state, level) {
   if (!level) return true
-  if (level === 'needs') return state !== 'ok'
   return state === level
 }
 
@@ -164,7 +163,7 @@ function BranchStock({ canStockIn, branchId }) {
     setLevel('')
   }
 
-  const lowCount = rows.filter((r) => stockState(r) !== 'ok').length
+  const lowCount = rows.filter((r) => stockState(r) === 'low').length
 
   async function toggleAvailable(row) {
     try {
@@ -208,8 +207,8 @@ function BranchStock({ canStockIn, branchId }) {
         {filtering && (
           <button type="button" className="link-btn" onClick={clearFilters}>Clear filters</button>
         )}
-        {lowCount > 0 && level !== 'needs' && (
-          <button type="button" className="inv-alert" onClick={() => setLevel('needs')}>
+        {lowCount > 0 && level !== 'low' && (
+          <button type="button" className="inv-alert" onClick={() => setLevel('low')}>
             {lowCount} {lowCount === 1 ? 'medicine needs' : 'medicines need'} restocking · show
           </button>
         )}

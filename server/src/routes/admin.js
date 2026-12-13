@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import bcrypt from 'bcryptjs'
 import { db } from '../db.js'
+import { buildDailyRows } from '../inventoryReport.js'
 import { signAdminToken, requireAdmin, requireSuper, requireManager, isSuper, scopedBranchId } from '../auth.js'
 import { localDateStr } from '../helpers.js'
 import { parseMapEmbed } from '../maps.js'
@@ -781,10 +782,11 @@ router.post('/inventory/:id/adjust', async (req, res) => {
 /* ---------- Stock history ---------- */
 
 /* ---------- Inventory report (managers and corporate) ----------
-   For one branch and a range of Philippine calendar days, each medicine's
-   opening stock, what came in, what went out and why, and closing stock.
-   Opening and closing are worked back from today's stock using the
-   movement log, so they are right even for past periods. */
+   For one branch and a range of Philippine calendar days, per medicine per
+   day: each day's beginning balance, what came in and went out, and the
+   ending balance (the next day's beginning). Balances are worked back
+   from today's stock using the movement log, so they are right even for
+   past periods. The arithmetic is in ../inventoryReport.js. */
 router.get('/reports/inventory', requireManager, async (req, res) => {
   const branchId = scopedBranchId(req, req.query.branch_id ? Number(req.query.branch_id) : null)
   if (!branchId) return res.status(400).json({ error: 'Choose a branch for the report.' })
@@ -795,45 +797,42 @@ router.get('/reports/inventory', requireManager, async (req, res) => {
     return res.status(400).json({ error: 'Pick a valid date range for the report.' })
   }
 
+  /* One row per medicine per day: a quarter is the longest period offered. */
+  if ((Date.parse(to) - Date.parse(from)) / 86_400_000 > 92) {
+    return res.status(400).json({ error: 'A report can cover at most one quarter.' })
+  }
+
   try {
-    const { rows } = await db.query(
-      `WITH bounds AS (
-         SELECT ($2::date)::timestamp AT TIME ZONE 'Asia/Manila'     AS start_at,
-                ($3::date + 1)::timestamp AT TIME ZONE 'Asia/Manila' AS end_at
-       ),
-       mv AS (
-         SELECT sm.product_id,
-                SUM(sm.delta) FILTER (WHERE sm.created_at >= b.start_at AND sm.created_at < b.end_at) AS net_change,
-                SUM(sm.delta) FILTER (WHERE sm.created_at >= b.end_at)                                AS after_period,
-                SUM(sm.delta)  FILTER (WHERE sm.reason = 'stock_in'     AND sm.created_at >= b.start_at AND sm.created_at < b.end_at) AS stocked_in,
-                SUM(sm.delta)  FILTER (WHERE sm.reason = 'returned'     AND sm.created_at >= b.start_at AND sm.created_at < b.end_at) AS returned,
-                -SUM(sm.delta) FILTER (WHERE sm.reason = 'walkin_sale'  AND sm.created_at >= b.start_at AND sm.created_at < b.end_at) AS walkin_sold,
-                -SUM(sm.delta) FILTER (WHERE sm.reason = 'online_order' AND sm.created_at >= b.start_at AND sm.created_at < b.end_at) AS online_sold,
-                -SUM(sm.delta) FILTER (WHERE sm.reason IN ('expired', 'damaged') AND sm.created_at >= b.start_at AND sm.created_at < b.end_at) AS written_off,
-                SUM(sm.delta)  FILTER (WHERE sm.reason = 'adjustment'   AND sm.created_at >= b.start_at AND sm.created_at < b.end_at) AS corrections
-         FROM stock_movements sm CROSS JOIN bounds b
-         WHERE sm.branch_id = $1
-         GROUP BY sm.product_id
-       )
+    const bounds = `SELECT ($2::date)::timestamp AT TIME ZONE 'Asia/Manila'     AS start_at,
+                           ($3::date + 1)::timestamp AT TIME ZONE 'Asia/Manila' AS end_at`
+    /* Each medicine's stock at the end of the period: today's stock less what changed since. */
+    const products = db.query(
+      `WITH b AS (${bounds})
        SELECT p.id AS product_id, p.name, p.generic_name, p.category, p.price,
-              bi.stock AS current_stock, bi.low_stock_at,
-              bi.stock - COALESCE(mv.after_period, 0)                                 AS closing,
-              bi.stock - COALESCE(mv.after_period, 0) - COALESCE(mv.net_change, 0)    AS opening,
-              COALESCE(mv.stocked_in, 0)  AS stocked_in,
-              COALESCE(mv.returned, 0)    AS returned,
-              COALESCE(mv.walkin_sold, 0) AS walkin_sold,
-              COALESCE(mv.online_sold, 0) AS online_sold,
-              COALESCE(mv.written_off, 0) AS written_off,
-              COALESCE(mv.corrections, 0) AS corrections
+              bi.stock - COALESCE((SELECT SUM(sm.delta) FROM stock_movements sm
+                                   WHERE sm.branch_id = $1 AND sm.product_id = bi.product_id
+                                     AND sm.created_at >= b.end_at), 0) AS closing
        FROM branch_inventory bi
        JOIN products p ON p.id = bi.product_id
-       LEFT JOIN mv ON mv.product_id = bi.product_id
+       CROSS JOIN b
        WHERE bi.branch_id = $1
        ORDER BY p.category NULLS LAST, p.name`,
       [branchId, from, to]
     )
-    const { rows: branchRows } = await db.query('SELECT name FROM branches WHERE id = $1', [branchId])
-    res.json({ branch: { id: branchId, name: branchRows[0]?.name || '' }, from, to, rows })
+    /* What moved inside the period, added up per medicine, Philippine day and reason. */
+    const movements = db.query(
+      `WITH b AS (${bounds})
+       SELECT sm.product_id, sm.reason, SUM(sm.delta) AS delta,
+              to_char((sm.created_at AT TIME ZONE 'Asia/Manila')::date, 'YYYY-MM-DD') AS day
+       FROM stock_movements sm CROSS JOIN b
+       WHERE sm.branch_id = $1 AND sm.created_at >= b.start_at AND sm.created_at < b.end_at
+       GROUP BY sm.product_id, sm.reason, day`,
+      [branchId, from, to]
+    )
+    const branch = db.query('SELECT name FROM branches WHERE id = $1', [branchId])
+    const [p, m, br] = await Promise.all([products, movements, branch])
+    const rows = buildDailyRows(p.rows, m.rows, from, to)
+    res.json({ branch: { id: branchId, name: br.rows[0]?.name || '' }, from, to, rows })
   } catch (err) {
     if (isMissingInventory(err)) return res.status(503).json({ error: INVENTORY_MIGRATION_HINT })
     res.status(500).json({ error: err.message })

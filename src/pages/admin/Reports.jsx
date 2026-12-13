@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { adminApi } from '../../api.js'
 import { useAdmin } from './AdminRoutes.jsx'
-import { REPORT_TITLE, REPORT_COLUMNS, withDerived, reportSummary, formatCell } from './reportTemplate.js'
+import { REPORT_TITLE, REPORT_BRAND, REPORT_COLUMNS, withDerived, cellValue, reportSummary, formatCell } from './reportTemplate.js'
 import {
   PERIODS,
   phToday,
@@ -12,6 +12,14 @@ import {
   downloadXlsx,
   printPdf,
 } from './reportExport.js'
+
+/* Every other medicine's block is shaded, and each block starts with a rule. */
+const rowClass = (r) => [r.blockStart ? 'block-start' : '', r.blockNo % 2 === 0 ? 'block-shade' : ''].filter(Boolean).join(' ')
+
+const cellClass = (c) =>
+  [c.type === 'number' || c.type === 'money' ? 'num' : '', c.type === 'date' ? 'nowrap' : '', `col-${c.key}`]
+    .filter(Boolean)
+    .join(' ')
 
 /**
  * Inventory reports for one branch over a day, week, month or quarter
@@ -60,7 +68,7 @@ export default function Reports() {
       .finally(() => setLoading(false))
   }, [isSuper, branchId, range.from, range.to])
 
-  const rows = useMemo(() => (data?.rows || []).map(withDerived), [data])
+  const rows = useMemo(() => withDerived(data?.rows || []), [data])
   const summary = useMemo(() => reportSummary(rows), [rows])
   const branchName = data?.branch?.name || admin.branch_name || ''
 
@@ -76,8 +84,8 @@ export default function Reports() {
   return (
     <>
       <p className="adm-intro">
-        What came in and went out of each medicine over a day, week, month or quarter. Download it for your records as
-        Excel, PDF or CSV.
+        Each medicine's stock day by day over a day, week, month or quarter: what it began with, what came in, what
+        went out and what was left. Download it for your records as Excel, PDF or CSV.
       </p>
 
       <div className="filter-bar">
@@ -100,11 +108,15 @@ export default function Reports() {
       </div>
 
       <div className="report-head">
-        <div>
-          <h2 className="adm-section-title">
-            {REPORT_TITLE} · {periodText}
-          </h2>
-          <p className="adm-count">{branchName}</p>
+        <div className="report-brand">
+          <img src={REPORT_BRAND.logo} alt="" />
+          <div>
+            <p className="report-company">{REPORT_BRAND.company}</p>
+            <h2 className="adm-section-title">
+              {REPORT_TITLE} · {periodText}
+            </h2>
+            <p className="adm-count">{branchName}</p>
+          </div>
         </div>
         <div className="report-downloads" role="group" aria-label="Download this report">
           <button type="button" className="btn btn-primary btn-sm" disabled={!canDownload} onClick={() => downloadXlsx(report)}>
@@ -134,7 +146,7 @@ export default function Reports() {
 
       {loading && <p className="adm-empty">Building the report…</p>}
       {!loading && !error && data && rows.length === 0 && (
-        <p className="adm-empty">This branch does not carry any medicines yet, so there is nothing to report.</p>
+        <p className="adm-empty">No medicine at this branch had stock or any movement in this period, so there is nothing to report.</p>
       )}
 
       {!loading && rows.length > 0 && (
@@ -143,16 +155,16 @@ export default function Reports() {
             <thead>
               <tr>
                 {REPORT_COLUMNS.map((c) => (
-                  <th key={c.key} className={c.type === 'text' ? '' : 'num'}>{c.label}</th>
+                  <th key={c.key} className={c.type === 'number' || c.type === 'money' ? 'num' : ''}>{c.label}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.product_id}>
+                <tr key={`${r.product_id}-${r.day}`} className={rowClass(r)}>
                   {REPORT_COLUMNS.map((c) => (
-                    <td key={c.key} className={c.type === 'text' ? '' : 'num'}>
-                      {formatCell(r[c.key], c.type)}
+                    <td key={c.key} className={cellClass(c)}>
+                      {formatCell(cellValue(r, c), c.type)}
                     </td>
                   ))}
                 </tr>

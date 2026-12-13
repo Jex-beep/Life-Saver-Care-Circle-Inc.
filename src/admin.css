@@ -1678,10 +1678,55 @@
   font-variant-numeric: tabular-nums;
 }
 
-.adm-main .report-table td:first-child {
+/* Lifesaver look: logo and company line, orange column headings, shaded medicine blocks. */
+.report-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.report-brand img {
+  height: 72px;
+  margin: -10px -6px;
+  width: auto;
+}
+
+.report-company {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  color: var(--warm);
+}
+
+.report-head {
+  padding-bottom: 14px;
+  border-bottom: 3px solid var(--warm);
+}
+
+.adm-main .report-table thead th {
+  background: var(--warm);
+  color: #fff;
+}
+
+.adm-main .report-table tr.block-shade td {
+  background: #fff1ec;
+}
+
+.adm-main .report-table tr.block-start td {
+  border-top: 2px solid var(--border);
+}
+
+.adm-main .report-table .col-name {
   white-space: normal;
-  min-width: 180px;
-  font-weight: 600;
+  min-width: 200px;
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.adm-main .report-table .col-balance {
+  font-weight: 700;
+  color: var(--text-h);
 }
 
 @media (max-width: 980px) {

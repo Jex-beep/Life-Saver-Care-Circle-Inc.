@@ -6,7 +6,7 @@
  *   PDF   — the browser's own print window, where staff pick "Save as PDF"
  */
 
-import { REPORT_TITLE, REPORT_COLUMNS, formatCell } from './reportTemplate.js'
+import { REPORT_TITLE, REPORT_BRAND, REPORT_COLUMNS, cellValue, formatCell } from './reportTemplate.js'
 
 /* ---------------- Periods, in Philippine calendar days ---------------- */
 
@@ -79,16 +79,25 @@ function download(blob, fileName) {
 }
 
 /* The lines that open every download, above the table. */
+const preparedAt = () => new Date().toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'long', timeStyle: 'short' })
+
 function headerLines({ branchName, periodText, summary }) {
   return [
+    [REPORT_BRAND.company],
     [REPORT_TITLE],
     ['Branch', branchName],
     ['Period', periodText],
-    ['Prepared', new Date().toLocaleString('en-PH', { timeZone: 'Asia/Manila' })],
+    ['Generated', preparedAt()],
     [],
     ...summary.map((s) => [s.label, s.value]),
     [],
   ]
+}
+
+/* What a data cell holds in a download: dates stay YYYY-MM-DD, numbers stay numbers. */
+const rawCell = (row, c) => {
+  const v = cellValue(row, c)
+  return c.type === 'text' || c.type === 'date' ? v ?? '' : Number(v || 0)
 }
 
 /* ---------------- CSV ---------------- */
@@ -103,7 +112,7 @@ export function buildCsv(report) {
     ...headerLines(report),
     REPORT_COLUMNS.map((c) => c.label),
     /* Raw numbers, so a spreadsheet can add them up. */
-    ...report.rows.map((r) => REPORT_COLUMNS.map((c) => (c.type === 'text' ? r[c.key] ?? '' : Number(r[c.key] || 0)))),
+    ...report.rows.map((r) => REPORT_COLUMNS.map((c) => rawCell(r, c))),
   ]
   /* The BOM makes Excel read the file as UTF-8, so ₱ and ñ come out right. */
   return '﻿' + lines.map((line) => line.map(csvCell).join(',')).join('\r\n')
@@ -137,23 +146,66 @@ const colName = (i) => {
   return s
 }
 
-/* Styles: 0 plain, 1 bold, 2 bold title, 3 whole number, 4 peso. */
-const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+/* Excel colours are ARGB hex without the #. */
+const argb = (hex) => `FF${hex.replace('#', '').toUpperCase()}`
+
+/* Cell styles, in the Lifesaver colours:
+     0 plain · 1 bold label · 2 report title · 3 company name · 4 column heading (white on orange)
+     5+ data cells: one per kind (below), each plain or on the pale tint that shades every other medicine. */
+const DATA_KINDS = ['date', 'text', 'name', 'number', 'balance', 'money']
+const STYLE = { plain: 0, label: 1, title: 2, company: 3, heading: 4 }
+const dataStyle = (kind, tinted) => 5 + DATA_KINDS.indexOf(kind) * 2 + (tinted ? 1 : 0)
+
+function stylesXml() {
+  const { primary, tint, ink } = REPORT_BRAND
+  /* numFmt, font for each data kind. Fonts: 0 normal, 1 bold, 2 title, 3 company, 4 heading. */
+  const kinds = { date: [165, 0], text: [0, 0], name: [0, 1], number: [3, 0], balance: [3, 1], money: [164, 0] }
+  const dataXfs = DATA_KINDS.flatMap((k) => {
+    const [fmt, font] = kinds[k]
+    return [0, 3].map(
+      (fill) =>
+        `<xf numFmtId="${fmt}" fontId="${font}" fillId="${fill}" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>`
+    )
+  })
+  const xfs = [
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>',
+    '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>',
+    '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>',
+    '<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>',
+    '<xf numFmtId="0" fontId="4" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>',
+    ...dataXfs,
+  ]
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<numFmts count="1"><numFmt numFmtId="164" formatCode="&quot;₱&quot;#,##0.00"/></numFmts>
-<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts>
-<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
-<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+<numFmts count="2"><numFmt numFmtId="164" formatCode="&quot;₱&quot;#,##0.00"/><numFmt numFmtId="165" formatCode="dd\\-mmm\\-yyyy"/></numFmts>
+<fonts count="5">
+<font><sz val="11"/><color rgb="${argb(ink)}"/><name val="Calibri"/></font>
+<font><b/><sz val="11"/><color rgb="${argb(ink)}"/><name val="Calibri"/></font>
+<font><b/><sz val="18"/><color rgb="${argb(ink)}"/><name val="Calibri"/></font>
+<font><b/><sz val="12"/><color rgb="${argb(primary)}"/><name val="Calibri"/></font>
+<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
+</fonts>
+<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="${argb(primary)}"/><bgColor indexed="64"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="${argb(tint)}"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>
+<border><left/><right/><top/><bottom style="thin"><color rgb="FFE4E6EE"/></bottom><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="5">
-<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
-<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>
-<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>
-<xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
-<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
-</cellXfs>
+<cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`
+}
+
+/* Excel stores a date as the number of days since 30 Dec 1899. */
+const excelDay = (day) => (Date.parse(`${day}T00:00:00Z`) - Date.UTC(1899, 11, 30)) / 86_400_000
+
+const dataKind = (c) => {
+  if (c.type === 'date') return 'date'
+  if (c.type === 'money') return 'money'
+  if (c.key === 'name') return 'name'
+  if (c.key === 'balance') return 'balance'
+  return c.type === 'number' ? 'number' : 'text'
+}
 
 function sheetXml(report) {
   const out = []
@@ -163,24 +215,30 @@ function sheetXml(report) {
     return `<c r="${ref}" t="inlineStr" s="${style}"><is><t xml:space="preserve">${xmlEscape(value)}</t></is></c>`
   }
   let r = 0
-  const row = (cells) => {
+  const row = (cells, attrs = '') => {
     r += 1
-    out.push(`<row r="${r}">${cells.map(([v, s], i) => cell(`${colName(i)}${r}`, v, s)).join('')}</row>`)
+    out.push(`<row r="${r}"${attrs}>${cells.map(([v, s], i) => cell(`${colName(i)}${r}`, v, s)).join('')}</row>`)
   }
 
-  headerLines(report).forEach((line, i) => row(line.map((v, j) => [v, i === 0 ? 2 : j === 0 ? 1 : 0])))
-  row(REPORT_COLUMNS.map((c) => [c.label, 1]))
+  headerLines(report).forEach((line, i) =>
+    row(line.map((v, j) => [v, i === 0 ? STYLE.company : i === 1 ? STYLE.title : j === 0 ? STYLE.label : STYLE.plain]))
+  )
+  row(REPORT_COLUMNS.map((c) => [c.label, STYLE.heading]), ' ht="30" customHeight="1"')
   const headerRow = r
+  /* Every other medicine's block is shaded, so each block reads as one unit. */
+  let tinted = true
   for (const item of report.rows) {
+    if (item.blockStart) tinted = !tinted
     row(
-      REPORT_COLUMNS.map((c) =>
-        c.type === 'text' ? [item[c.key] ?? '', 0] : [Number(item[c.key] || 0), c.type === 'money' ? 4 : 3]
-      )
+      REPORT_COLUMNS.map((c) => {
+        const v = rawCell(item, c)
+        return [c.type === 'date' && v ? excelDay(v) : v, dataStyle(dataKind(c), tinted)]
+      })
     )
   }
 
   const cols = REPORT_COLUMNS.map((c, i) => {
-    const width = i === 0 ? 34 : c.type === 'text' ? 24 : 15
+    const width = c.key === 'name' ? 34 : c.type === 'date' ? 14 : c.type === 'text' ? 24 : 16
     return `<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"/>`
   }).join('')
   /* Keeps the column headings in view and gives each one a filter arrow. */
@@ -217,7 +275,7 @@ function workbookFiles(report) {
 <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
 <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
 </Relationships>`,
-    'xl/styles.xml': STYLES_XML,
+    'xl/styles.xml': stylesXml(),
     'xl/worksheets/sheet1.xml': sheetXml(report),
   }
 }
@@ -306,49 +364,79 @@ export function downloadXlsx(report) {
 
 /* ---------------- PDF ---------------- */
 
-/* Opens the print window on a clean copy of the report; "Save as PDF" makes the file. */
-export function printPdf(report) {
-  const head = REPORT_COLUMNS.map((c) => `<th class="${c.type}">${xmlEscape(c.label)}</th>`).join('')
+/* The report as a printable page in the Lifesaver look: logo, brand orange, header and shaded medicine blocks. */
+export function buildPdfHtml(report) {
+  const { primary, tint, ink, font, fontHref, logo, company } = REPORT_BRAND
+  const head = REPORT_COLUMNS.map((c) => `<th class="${c.type} k-${c.key}">${xmlEscape(c.label)}</th>`).join('')
+  let shaded = true
   const body = report.rows
-    .map(
-      (r) =>
-        `<tr>${REPORT_COLUMNS.map((c) => `<td class="${c.type}">${xmlEscape(formatCell(r[c.key], c.type))}</td>`).join('')}</tr>`
-    )
+    .map((r) => {
+      if (r.blockStart) shaded = !shaded
+      const cls = [r.blockStart ? 'start' : '', shaded ? 'shade' : ''].filter(Boolean).join(' ')
+      return `<tr class="${cls}">${REPORT_COLUMNS.map(
+        (c) => `<td class="${c.type} k-${c.key}">${xmlEscape(formatCell(cellValue(r, c), c.type))}</td>`
+      ).join('')}</tr>`
+    })
     .join('')
   const summary = report.summary
     .map((s) => `<div><span>${xmlEscape(s.label)}</span><strong>${xmlEscape(s.value)}</strong></div>`)
     .join('')
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
+  const logoUrl = typeof location === 'undefined' ? logo : new URL(logo, location.origin).href
+  return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <title>${xmlEscape(report.fileName('pdf').replace(/\.pdf$/, ''))}</title>
+<link rel="stylesheet" href="${xmlEscape(fontHref)}">
 <style>
-@page { size: A4 landscape; margin: 12mm; }
-body { font: 11px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1f2333; margin: 0; }
-h1 { font-size: 18px; margin: 0 0 4px; }
-.meta { color: #555b6e; margin-bottom: 12px; }
-.summary { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-bottom: 14px; }
-.summary div { display: flex; flex-direction: column; }
-.summary span { color: #555b6e; font-size: 10px; }
-.summary strong { font-size: 14px; }
+@page { size: A4 landscape; margin: 11mm 12mm; }
+* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font: 10.5px/1.4 ${font}; color: ${ink}; margin: 0; }
+.brand { display: flex; align-items: center; justify-content: space-between; gap: 16px;
+         padding-bottom: 10px; border-bottom: 3px solid ${primary}; margin-bottom: 12px; }
+.brand img { height: 64px; margin: -8px -4px; }
+.brand .co { font-weight: 700; color: ${primary}; font-size: 11px; letter-spacing: .3px; }
+h1 { font: 800 20px/1.15 ${font}; margin: 0; }
+.meta { text-align: right; color: #555b6e; font-size: 10.5px; line-height: 1.55; }
+.meta b { color: ${ink}; }
+.summary { display: flex; gap: 8px; margin-bottom: 12px; }
+.summary div { flex: 1; background: ${tint}; border-radius: 8px; padding: 7px 10px; display: flex; flex-direction: column; }
+.summary span { color: #555b6e; font-size: 9.5px; }
+.summary strong { font-size: 14px; font-weight: 800; }
 table { width: 100%; border-collapse: collapse; }
-th, td { padding: 5px 6px; border-bottom: 1px solid #d9dbe4; text-align: left; vertical-align: top; }
-th { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.4px; color: #555b6e; border-bottom: 1.5px solid #1f2333; }
+th { background: ${primary}; color: #fff; font-weight: 700; font-size: 9.5px; padding: 6px; text-align: left; }
+td { padding: 4px 6px; border-bottom: 1px solid #eceef3; }
+tr.shade td { background: ${tint}; }
+tr.start td { border-top: 1.5px solid #d4d7e2; }
+td.k-name { font-weight: 700; }
+td.k-balance { font-weight: 700; }
 td.number, td.money, th.number, th.money { text-align: right; white-space: nowrap; }
+td.date { white-space: nowrap; }
 thead { display: table-header-group; }
 tr { break-inside: avoid; }
+.foot { margin-top: 10px; color: #8a8fa3; font-size: 9px; }
 </style></head><body>
-<h1>${xmlEscape(REPORT_TITLE)}</h1>
-<div class="meta">${xmlEscape(report.branchName)} · ${xmlEscape(report.periodText)} · Prepared ${xmlEscape(
-    new Date().toLocaleString('en-PH', { timeZone: 'Asia/Manila' })
-  )}</div>
+<header class="brand">
+  <div style="display:flex;align-items:center;gap:14px">
+    <img src="${xmlEscape(logoUrl)}" alt="">
+    <div><div class="co">${xmlEscape(company)}</div><h1>${xmlEscape(REPORT_TITLE)}</h1></div>
+  </div>
+  <div class="meta"><b>${xmlEscape(report.branchName)}</b><br>${xmlEscape(report.periodText)}<br>Generated ${xmlEscape(preparedAt())}</div>
+</header>
 <div class="summary">${summary}</div>
 <table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>
+<p class="foot">Beginning Balance + Additional − Sold − Expired / Damaged ± Adjustments = Balance. Each day's Balance is the next day's Beginning Balance.</p>
 </body></html>`
+}
+
+/* Opens the print window on a branded copy of the report; "Save as PDF" makes the file. */
+export function printPdf(report) {
+  const html = buildPdfHtml(report)
 
   /* A hidden frame keeps the staff page as it is while the print window is open. */
   const frame = document.createElement('iframe')
   frame.setAttribute('aria-hidden', 'true')
   frame.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0'
-  frame.onload = () => {
+  frame.onload = async () => {
+    /* Wait for the brand font so the PDF is not printed in a fallback font. */
+    await frame.contentDocument.fonts?.ready
     frame.contentWindow.focus()
     frame.contentWindow.print()
     setTimeout(() => frame.remove(), 60_000)

@@ -10,6 +10,8 @@ export function signAdminToken(admin) {
       role: admin.role,
       branch_id: admin.branch_id,
       display_name: admin.display_name,
+      /* Signed in with a temporary password: only setting a new one is allowed. */
+      ...(admin.must_change_password ? { mcp: true } : {}),
     },
     SECRET,
     { expiresIn: '12h' }
@@ -22,10 +24,13 @@ export function requireAdmin(req, res, next) {
   if (!token) return res.status(401).json({ error: 'Not logged in' })
   try {
     req.admin = jwt.verify(token, SECRET)
-    next()
   } catch {
     return res.status(401).json({ error: 'Session expired, please log in again' })
   }
+  if (req.admin.mcp && req.path !== '/me/password') {
+    return res.status(403).json({ error: 'Set a new password to continue.', code: 'PASSWORD_CHANGE_REQUIRED' })
+  }
+  next()
 }
 
 export function requireSuper(req, res, next) {

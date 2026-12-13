@@ -1739,3 +1739,129 @@
     justify-content: center;
   }
 }
+
+/* ---------- Activity logs and staff accounts ---------- */
+
+.activity-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border, #e6e2dc);
+  margin-bottom: 16px;
+  overflow-x: auto;
+}
+.activity-tabs button {
+  font: inherit;
+  font-weight: 600;
+  padding: 10px 18px;
+  min-height: 40px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--text, #5a5f6e);
+  cursor: pointer;
+}
+.activity-tabs button.is-active {
+  color: #d63e18;
+  border-bottom-color: #d63e18;
+}
+.activity-tabs button:focus-visible {
+  outline: 2px solid #d63e18;
+  outline-offset: -2px;
+}
+.filter-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.activity-search { min-width: 220px; flex: 1; }
+.activity-badge {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #eef0f4;
+  color: #3b4152;
+  white-space: nowrap;
+}
+.activity-badge.is-good { background: #e5f5ec; color: #1d6b3d; }
+.activity-badge.is-warn { background: #fff3dc; color: #8a5300; }
+.activity-badge.is-bad { background: #fde8e4; color: #a12a10; }
+.activity-target { font-weight: 600; }
+.activity-details { color: #5a5f6e; font-size: 13px; }
+.notice-box {
+  background: #fff7e6;
+  border: 1px solid #f2d39b;
+  color: #6b4a00;
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin: 0 0 14px;
+}
+.btn-danger {
+  background: #fff;
+  color: #a12a10;
+  border: 1px solid #e8b3a6;
+}
+.btn-danger:hover { background: #fde8e4; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.req { color: #d63e18; }
+.field-optional { font-weight: 400; color: #7a7f8c; }
+.account-add { display: grid; gap: 14px; margin-bottom: 18px; }
+.account-fields .field-narrow input { max-width: 120px; }
+.role-blurb { margin: 0; }
+.password-input { display: flex; gap: 6px; }
+.password-input input { flex: 1; min-width: 0; }
+.password-toggle {
+  font: inherit;
+  font-size: 13px;
+  min-width: 56px;
+  border: 1px solid var(--border, #d8d4cd);
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+}
+.account-status { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.accounts-table .row-actions { flex-wrap: wrap; }
+.edit-name { display: grid; grid-template-columns: 1fr 64px 1fr 72px; gap: 6px; min-width: 360px; }
+.edit-name input,
+.accounts-table select { font: inherit; padding: 6px 8px; border: 1px solid #d8d4cd; border-radius: 8px; }
+.issued-password {
+  border: 1px solid #f2b8a6;
+  background: #fff1ec;
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+.issued-password p { margin: 0 0 8px; }
+.issued-value { display: flex; align-items: center; gap: 10px; }
+.issued-value code {
+  font-size: 20px;
+  letter-spacing: 1px;
+  padding: 4px 10px;
+  background: #fff;
+  border-radius: 8px;
+  border: 1px dashed #d63e18;
+}
+.password-form { max-width: 520px; display: grid; gap: 14px; }
+.password-fields { grid-template-columns: 1fr; }
+.password-actions { display: flex; gap: 10px; }
+.show-pw { justify-self: start; display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 640px) {
+  .edit-name { grid-template-columns: 1fr 1fr; min-width: 220px; }
+  .activity-search { min-width: 0; width: 100%; }
+}
+.password-actions { flex-wrap: wrap; }
+.password-actions .btn { flex: 1 1 160px; }
+.admin-login .show-pw { width: auto; }

@@ -13,6 +13,8 @@ import {
   MailIcon,
   FileTextIcon,
   LogOutIcon,
+  ShieldCheckIcon,
+  ClipboardIcon,
 } from '../../components/Icons.jsx'
 
 const PAGE_TITLES = {
@@ -22,6 +24,8 @@ const PAGE_TITLES = {
   '/admin/capacity': 'Capacity & Sessions',
   '/admin/inventory': 'Medicine Stock',
   '/admin/reports': 'Inventory Reports',
+  '/admin/activity': 'Activity Logs',
+  '/admin/account': 'My Password',
   '/admin/schedule': 'Weekly Schedule',
   '/admin/settings': 'Branch Settings',
   '/admin/announcements': 'Announcements',
@@ -79,6 +83,7 @@ export default function AdminLayout() {
           <NavItem to="/admin/orders" Icon={PillIcon}>Orders</NavItem>
           <NavItem to="/admin/inventory" Icon={BoxIcon}>Medicine Stock</NavItem>
           {isManager && <NavItem to="/admin/reports" Icon={FileTextIcon}>Reports</NavItem>}
+          {isManager && <NavItem to="/admin/activity" Icon={ClipboardIcon}>Activity</NavItem>}
           <NavItem to="/admin/capacity" Icon={GaugeIcon}>Capacity</NavItem>
           {isSuper && <NavItem to="/admin/inquiries" Icon={MailIcon}>Inquiries</NavItem>}
         </nav>
@@ -102,6 +107,9 @@ export default function AdminLayout() {
             <strong>{admin.display_name}</strong>
             <span>{ROLE_LABELS[admin.role] || 'Branch staff'}</span>
           </div>
+          <NavLink to="/admin/account" className="adm-logout" aria-label="My password" title="My password">
+            <ShieldCheckIcon size={17} />
+          </NavLink>
           <button type="button" className="adm-logout" onClick={logout} aria-label="Sign out" title="Sign out">
             <LogOutIcon size={17} />
           </button>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { adminApi, peso } from '../../api.js'
+import { useAdmin } from './AdminRoutes.jsx'
 
 const TABS = ['Branches', 'Services', 'Medicines', 'Accounts']
 
@@ -326,18 +327,48 @@ const ROLE_OPTIONS = [
 
 const ROLE_LABELS = Object.fromEntries(ROLE_OPTIONS.map((r) => [r.value, r.label]))
 
+const EMPTY_ACCOUNT = {
+  first_name: '',
+  middle_initial: '',
+  last_name: '',
+  suffix: '',
+  username: '',
+  password: '',
+  role: 'manager',
+  branch_id: '',
+}
+
+const nameParts = (a) => ({
+  first_name: a.first_name ?? '',
+  middle_initial: a.middle_initial ?? '',
+  last_name: a.last_name ?? '',
+  suffix: a.suffix ?? '',
+})
+
+/* Staff accounts, the RMIS way: the name in parts, labelled fields, edits to
+   name, role and branch, and the account actions (reset password, unlock,
+   disable or re-enable), each confirmed first and recorded in the Staff log. */
 function AccountsTab() {
   const { items, error, setError, load } = useCrud('/admins')
+  const { admin: me } = useAdmin()
   const [branches, setBranches] = useState([])
-  const empty = { username: '', password: '', display_name: '', role: 'manager', branch_id: '' }
-  const [form, setForm] = useState(empty)
+  const [form, setForm] = useState(EMPTY_ACCOUNT)
+  const [showPassword, setShowPassword] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [editing, setEditing] = useState(null) // { id, ...fields }
+  const [busyId, setBusyId] = useState(null)
+  const [issued, setIssued] = useState(null) // { name, password } after a reset, shown once
+  const [notice, setNotice] = useState('')
 
   useEffect(() => {
     adminApi.get('/branches').then(setBranches).catch(() => {})
   }, [])
 
+  /* Before migration 009 the accounts have no name parts yet. */
+  const ready = items.length === 0 || items.some((a) => a.first_name !== undefined)
   const selectedRole = ROLE_OPTIONS.find((r) => r.value === form.role)
   const needsBranch = form.role !== 'super'
+  const set = (field) => (e) => setForm({ ...form, [field]: e.target.value })
 
   /* Which branches still need one of each account, so gaps are visible at a glance. */
   const staffing = branches.map((b) => {
@@ -352,30 +383,111 @@ function AccountsTab() {
 
   async function add(e) {
     e.preventDefault()
+    setSaving(true)
     try {
-      await adminApi.post('/admins', {
+      const created = await adminApi.post('/admins', {
         ...form,
         branch_id: needsBranch && form.branch_id ? Number(form.branch_id) : null,
       })
-      setForm(empty)
+      setForm(EMPTY_ACCOUNT)
+      setShowPassword(false)
+      setError('')
+      setNotice(`Account created for ${created.display_name}. They sign in as ${created.username}.`)
       load()
     } catch (err) {
+      setNotice('')
       setError(err.message)
+    } finally {
+      setSaving(false)
     }
   }
 
-  async function toggle(a) {
+  async function run(account, action) {
+    setBusyId(account.id)
+    setNotice('')
     try {
-      await adminApi.patch(`/admins/${a.id}`, { is_active: !a.is_active })
+      await action()
+      setError('')
       load()
     } catch (err) {
       setError(err.message)
+    } finally {
+      setBusyId(null)
     }
   }
+
+  const startEdit = (a) =>
+    setEditing({ id: a.id, ...nameParts(a), role: a.role, branch_id: a.branch_id ? String(a.branch_id) : '' })
+
+  const saveEdit = (a) =>
+    run(a, async () => {
+      await adminApi.patch(`/admins/${a.id}`, {
+        first_name: editing.first_name,
+        middle_initial: editing.middle_initial,
+        last_name: editing.last_name,
+        suffix: editing.suffix,
+        role: editing.role,
+        branch_id: editing.role === 'super' ? null : Number(editing.branch_id) || null,
+      })
+      setEditing(null)
+    })
+
+  const resetPassword = (a) => {
+    const ok = window.confirm(
+      `Reset the password for ${a.display_name}?\n\n` +
+        'They get a temporary password, which you will see once. They must set their own password the next time they sign in.'
+    )
+    if (!ok) return
+    run(a, async () => {
+      const result = await adminApi.post(`/admins/${a.id}/reset-password`)
+      setIssued({ name: a.display_name, username: a.username, password: result.temporary_password })
+    })
+  }
+
+  const unlock = (a) => {
+    if (!window.confirm(`Unlock ${a.display_name}'s account?\n\nThey can sign in again with their current password.`)) return
+    run(a, () => adminApi.post(`/admins/${a.id}/unlock`))
+  }
+
+  const toggleActive = (a) => {
+    const ok = window.confirm(
+      a.is_active
+        ? `Disable ${a.display_name}'s account?\n\nThey will not be able to sign in until it is re-enabled. Nothing is deleted.`
+        : `Re-enable ${a.display_name}'s account?\n\nThey can sign in again.`
+    )
+    if (!ok) return
+    run(a, () => adminApi.post(`/admins/${a.id}/status`, { is_active: !a.is_active }))
+  }
+
+  const copyIssued = () => navigator.clipboard?.writeText(issued.password).catch(() => {})
+  const ed = (field) => (e) => setEditing({ ...editing, [field]: e.target.value })
 
   return (
     <>
-      {error && <p className="error-box">{error}</p>}
+      {!ready && (
+        <p className="notice-box">
+          The new account form needs migration 009 on the database. Until it runs, accounts can be listed but not added or
+          changed.
+        </p>
+      )}
+      {error && <p className="error-box" role="alert">{error}</p>}
+      {notice && <p className="success-box" role="status">{notice}</p>}
+
+      {issued && (
+        <div className="issued-password" role="status">
+          <p>
+            <strong>Temporary password for {issued.name}</strong> (signs in as {issued.username}):
+          </p>
+          <p className="issued-value">
+            <code>{issued.password}</code>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={copyIssued}>Copy</button>
+          </p>
+          <p className="field-hint">
+            Give it to them in person or by phone. It is shown only this once, and they must replace it when they sign in.
+          </p>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setIssued(null)}>Done</button>
+        </div>
+      )}
 
       {incomplete.length > 0 && (
         <div className="staffing-note">
@@ -390,43 +502,192 @@ function AccountsTab() {
         </div>
       )}
 
-      <form className="account-add" onSubmit={add}>
-        <div className="inline-form">
-          <input required placeholder="Username" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} />
-          <input required type="password" minLength={8} placeholder="Password (min 8)" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-          <input placeholder="Display name" value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })} />
-          <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
-            {ROLE_OPTIONS.map((r) => (
-              <option key={r.value} value={r.value}>{r.label}</option>
-            ))}
-          </select>
-          {needsBranch && (
-            <select required value={form.branch_id} onChange={(e) => setForm({ ...form, branch_id: e.target.value })}>
-              <option value="">Assign branch…</option>
-              {branches.map((b) => (
-                <option key={b.id} value={b.id}>{b.name}</option>
+      <form className="adm-card account-add" onSubmit={add} noValidate>
+        <h2 className="adm-section-title">Add an account</h2>
+        <div className="adm-fields account-fields">
+          <label>
+            <span>First name <span className="req" aria-hidden="true">*</span></span>
+            <input required aria-required="true" maxLength={80} autoComplete="off" value={form.first_name} onChange={set('first_name')} />
+          </label>
+          <label className="field-narrow">
+            <span>M.I. <span className="field-optional">(optional)</span></span>
+            <input maxLength={4} autoComplete="off" value={form.middle_initial} onChange={set('middle_initial')} />
+          </label>
+          <label>
+            <span>Last name <span className="req" aria-hidden="true">*</span></span>
+            <input required aria-required="true" maxLength={80} autoComplete="off" value={form.last_name} onChange={set('last_name')} />
+          </label>
+          <label className="field-narrow">
+            <span>Suffix <span className="field-optional">(optional)</span></span>
+            <input maxLength={10} placeholder="Jr." autoComplete="off" value={form.suffix} onChange={set('suffix')} />
+          </label>
+          <label>
+            <span>Username <span className="req" aria-hidden="true">*</span></span>
+            <input required aria-required="true" maxLength={40} autoComplete="off" aria-describedby="acc-user-hint" value={form.username} onChange={set('username')} />
+            <span id="acc-user-hint" className="field-hint">What they type to sign in. Letters, numbers, dots or dashes.</span>
+          </label>
+          <label>
+            <span>Password <span className="req" aria-hidden="true">*</span></span>
+            <span className="password-input">
+              <input
+                required
+                aria-required="true"
+                type={showPassword ? 'text' : 'password'}
+                minLength={8}
+                autoComplete="new-password"
+                aria-describedby="acc-pw-hint"
+                value={form.password}
+                onChange={set('password')}
+              />
+              <button type="button" className="password-toggle" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}>
+                {showPassword ? 'Hide' : 'Show'}
+              </button>
+            </span>
+            <span id="acc-pw-hint" className="field-hint">At least 8 characters.</span>
+          </label>
+          <label>
+            <span>Role <span className="req" aria-hidden="true">*</span></span>
+            <select value={form.role} onChange={set('role')}>
+              {ROLE_OPTIONS.map((r) => (
+                <option key={r.value} value={r.value}>{r.label}</option>
               ))}
             </select>
+          </label>
+          {needsBranch && (
+            <label>
+              <span>Branch <span className="req" aria-hidden="true">*</span></span>
+              <select required aria-required="true" value={form.branch_id} onChange={set('branch_id')}>
+                <option value="">Choose a branch…</option>
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>{b.name}</option>
+                ))}
+              </select>
+            </label>
           )}
-          <button type="submit" className="btn btn-primary btn-sm">Add Account</button>
         </div>
-        {selectedRole && <p className="muted small role-blurb">{selectedRole.blurb}</p>}
+        {selectedRole && <p className="field-hint role-blurb">{selectedRole.blurb}</p>}
+        <div>
+          <button type="submit" className="btn btn-primary btn-sm" disabled={saving || !ready}>
+            {saving ? 'Adding…' : 'Add account'}
+          </button>
+        </div>
       </form>
 
-      <table className="admin-table">
-        <thead><tr><th>Username</th><th>Name</th><th>Role</th><th>Branch</th><th>Active</th></tr></thead>
-        <tbody>
-          {items.map((a) => (
-            <tr key={a.id} className={a.is_active ? '' : 'row-muted'}>
-              <td>{a.username}</td>
-              <td>{a.display_name}</td>
-              <td>{ROLE_LABELS[a.role] || a.role}</td>
-              <td>{a.branches?.name || '—'}</td>
-              <td><button type="button" onClick={() => toggle(a)}>{a.is_active ? 'Deactivate' : 'Activate'}</button></td>
+      <p className="adm-count">{items.length} {items.length === 1 ? 'account' : 'accounts'}</p>
+      <div className="report-table-wrap">
+        <table className="admin-table accounts-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Role</th>
+              <th>Branch</th>
+              <th>Status</th>
+              <th><span className="sr-only">Actions</span></th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {items.map((a) => {
+              const isEditing = editing?.id === a.id
+              const busy = busyId === a.id
+              return (
+                <tr key={a.id} className={a.is_active ? '' : 'row-muted'}>
+                  {isEditing ? (
+                    <>
+                      <td>
+                        <div className="edit-name">
+                          <input aria-label="First name" placeholder="First name" maxLength={80} value={editing.first_name} onChange={ed('first_name')} />
+                          <input aria-label="Middle initial" placeholder="M.I." maxLength={4} value={editing.middle_initial} onChange={ed('middle_initial')} />
+                          <input aria-label="Last name" placeholder="Last name" maxLength={80} value={editing.last_name} onChange={ed('last_name')} />
+                          <input aria-label="Suffix" placeholder="Suffix" maxLength={10} value={editing.suffix} onChange={ed('suffix')} />
+                        </div>
+                        <span className="muted small">@{a.username}</span>
+                      </td>
+                      <td>
+                        <select aria-label="Role" value={editing.role} onChange={ed('role')}>
+                          {ROLE_OPTIONS.map((r) => (
+                            <option key={r.value} value={r.value}>{r.label}</option>
+                          ))}
+                        </select>
+                      </td>
+                      <td>
+                        {editing.role === 'super' ? (
+                          <span className="muted">All branches</span>
+                        ) : (
+                          <select aria-label="Branch" value={editing.branch_id} onChange={ed('branch_id')}>
+                            <option value="">Choose a branch…</option>
+                            {branches.map((b) => (
+                              <option key={b.id} value={b.id}>{b.name}</option>
+                            ))}
+                          </select>
+                        )}
+                      </td>
+                      <td>
+                        <AccountStatus a={a} />
+                      </td>
+                      <td className="row-actions-cell">
+                        <div className="row-actions">
+                          <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => saveEdit(a)}>
+                            {busy ? 'Saving…' : 'Save'}
+                          </button>
+                          <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => setEditing(null)}>
+                            Cancel
+                          </button>
+                        </div>
+                      </td>
+                    </>
+                  ) : (
+                    <>
+                      <td>
+                        <strong>{a.display_name}</strong>
+                        <br />
+                        <span className="muted small">@{a.username}</span>
+                      </td>
+                      <td>{ROLE_LABELS[a.role] || a.role}</td>
+                      <td>{a.role === 'super' ? 'All branches' : a.branches?.name || '—'}</td>
+                      <td>
+                        <AccountStatus a={a} />
+                      </td>
+                      <td className="row-actions-cell">
+                        <div className="row-actions">
+                          <button type="button" className="btn btn-secondary btn-sm" disabled={busy || !ready} onClick={() => startEdit(a)}>
+                            Edit
+                          </button>
+                          {a.locked_at && (
+                            <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => unlock(a)}>
+                              Unlock
+                            </button>
+                          )}
+                          {/* Your own password is changed from My password; you cannot disable yourself. */}
+                          {a.id !== me.id && (
+                            <>
+                              <button type="button" className="btn btn-secondary btn-sm" disabled={busy || !ready} onClick={() => resetPassword(a)}>
+                                Reset password
+                              </button>
+                              <button type="button" className={a.is_active ? 'btn btn-danger btn-sm' : 'btn btn-secondary btn-sm'} disabled={busy} onClick={() => toggleActive(a)}>
+                                {busy ? 'Working…' : a.is_active ? 'Disable' : 'Enable'}
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </>
+                  )}
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
     </>
+  )
+}
+
+function AccountStatus({ a }) {
+  return (
+    <span className="account-status">
+      <span className={`activity-badge ${a.is_active ? 'is-good' : 'is-bad'}`}>{a.is_active ? 'Active' : 'Disabled'}</span>
+      {a.locked_at && <span className="activity-badge is-bad">Locked</span>}
+      {a.must_change_password && <span className="activity-badge is-warn">Temporary password</span>}
+    </span>
   )
 }

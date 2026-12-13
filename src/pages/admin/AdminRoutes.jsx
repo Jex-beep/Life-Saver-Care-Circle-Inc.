@@ -14,6 +14,8 @@ import Schedule from './Schedule.jsx'
 import Settings from './Settings.jsx'
 import Manage from './Manage.jsx'
 import Reports from './Reports.jsx'
+import Activity from './Activity.jsx'
+import ChangePassword from './ChangePassword.jsx'
 import '../../admin.css'
 
 const AdminContext = createContext(null)
@@ -39,6 +41,8 @@ export default function AdminRoutes() {
     admin: session?.admin,
     login,
     logout,
+    /* After a password change the server issues a fresh session. */
+    replaceSession: setSession,
     isSuper: role === 'super',
     /* Managers own what the branch carries; handlers work the counter. */
     isManager: role === 'manager' || role === 'super',
@@ -49,6 +53,8 @@ export default function AdminRoutes() {
     <AdminContext.Provider value={value}>
       {!session ? (
         <AdminLogin />
+      ) : session.admin?.must_change_password ? (
+        <ChangePassword forced />
       ) : (
         <Routes>
           <Route element={<AdminLayout />}>
@@ -58,6 +64,8 @@ export default function AdminRoutes() {
             <Route path="capacity" element={<Capacity />} />
             <Route path="inventory" element={<Inventory />} />
             <Route path="schedule" element={<Schedule />} />
+            <Route path="activity" element={value.isManager ? <Activity /> : <Navigate to="/admin" replace />} />
+            <Route path="account" element={<ChangePassword />} />
             <Route path="reports" element={value.isManager ? <Reports /> : <Navigate to="/admin" replace />} />
             <Route path="settings" element={value.isManager ? <Settings /> : <Navigate to="/admin" replace />} />
             <Route path="announcements" element={value.isSuper ? <Announcements /> : <Navigate to="/admin" replace />} />

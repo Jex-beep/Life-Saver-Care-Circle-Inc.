@@ -2,6 +2,15 @@ import { Router } from 'express'
 import bcrypt from 'bcryptjs'
 import { db } from '../db.js'
 import { buildDailyRows } from '../inventoryReport.js'
+import { logActivity, logAfter, listActivity, AREAS } from '../activityLog.js'
+import {
+  validateNewAccount,
+  validateAccountUpdate,
+  passwordProblem,
+  generateTempPassword,
+  reachesLockLimit,
+  MAX_FAILED_LOGINS,
+} from '../accounts.js'
 import { signAdminToken, requireAdmin, requireSuper, requireManager, isSuper, scopedBranchId } from '../auth.js'
 import { localDateStr } from '../helpers.js'
 import { parseMapEmbed } from '../maps.js'
@@ -36,6 +45,36 @@ function buildUpdate(table, id, obj, returning = '*') {
 
 /* ---------- Login ---------- */
 
+const ACCOUNTS_MIGRATION_HINT =
+  'Staff accounts need migration 009 first: run node scripts/run-migrations.js migration-009-activity-log-and-accounts.sql from the server folder.'
+
+/* One more wrong password; at the limit the account locks until the corporate
+   admin unlocks it. Before migration 009 the columns are missing: skipped. */
+async function countFailedLogin(admin) {
+  try {
+    const { rows } = await db.query(
+      `UPDATE admins SET failed_logins = failed_logins + 1,
+              locked_at = CASE WHEN failed_logins + 1 >= $2 THEN now() ELSE locked_at END
+       WHERE id = $1 RETURNING failed_logins, locked_at`,
+      [admin.id, MAX_FAILED_LOGINS]
+    )
+    if (rows[0] && reachesLockLimit(rows[0].failed_logins) && rows[0].locked_at) {
+      await logAfter({
+        area: 'staff',
+        action: 'account_locked',
+        actor: null,
+        branchId: admin.branch_id,
+        targetType: 'admin',
+        targetId: admin.id,
+        targetLabel: admin.display_name || admin.username,
+        details: { failed_logins: rows[0].failed_logins },
+      })
+    }
+  } catch (err) {
+    if (err.code !== '42703') console.error('[login]', err.message)
+  }
+}
+
 router.post('/login', async (req, res) => {
   const { username, password } = req.body || {}
   if (!username || !password) return res.status(400).json({ error: 'Username and password are required' })
@@ -50,18 +89,32 @@ router.post('/login', async (req, res) => {
       [username.toLowerCase().trim()]
     )
     const admin = rows[0] || null
-    if (!admin || !bcrypt.compareSync(password, admin.password_hash)) {
+    const passwordOk = !!admin && bcrypt.compareSync(password, admin.password_hash)
+    /* Locked after too many wrong passwords. Said only to someone who knows
+       the password, so the message does not reveal which accounts exist. */
+    if (admin?.locked_at && passwordOk) {
+      return res.status(423).json({
+        error: `This account is locked after ${MAX_FAILED_LOGINS} wrong passwords in a row. Ask the corporate admin to unlock it.`,
+      })
+    }
+    if (!passwordOk) {
+      if (admin && !admin.locked_at) await countFailedLogin(admin)
       return res.status(401).json({ error: 'Invalid username or password' })
+    }
+    if (admin.failed_logins > 0) {
+      await db.query('UPDATE admins SET failed_logins = 0 WHERE id = $1', [admin.id]).catch(() => {})
     }
 
     res.json({
       token: signAdminToken(admin),
       admin: {
+        id: admin.id,
         username: admin.username,
         display_name: admin.display_name,
         role: admin.role,
         branch_id: admin.branch_id,
         branch_name: admin.branch_name || null,
+        must_change_password: !!admin.must_change_password,
       },
     })
   } catch (err) {
@@ -70,6 +123,102 @@ router.post('/login', async (req, res) => {
 })
 
 router.use(requireAdmin)
+
+/* ---------- My password ----------
+   Anyone signed in may change their own password. After a reset this is the
+   only thing a temporary password allows (see requireAdmin). Returns a fresh
+   session so the person carries on without signing in again. */
+router.post('/me/password', async (req, res) => {
+  const { current_password, new_password } = req.body || {}
+  const problem = passwordProblem(new_password)
+  if (problem) return res.status(400).json({ error: problem })
+
+  try {
+    const { rows } = await db.query(
+      `SELECT a.*, b.name AS branch_name FROM admins a LEFT JOIN branches b ON b.id = a.branch_id
+       WHERE a.id = $1 AND a.is_active = true LIMIT 1`,
+      [req.admin.id]
+    )
+    const me = rows[0]
+    if (!me) return res.status(401).json({ error: 'Session expired, please log in again' })
+    if (!bcrypt.compareSync(String(current_password || ''), me.password_hash)) {
+      return res.status(400).json({ error: 'Your current password is not right.' })
+    }
+    if (bcrypt.compareSync(String(new_password), me.password_hash)) {
+      return res.status(400).json({ error: 'Choose a password different from the current one.' })
+    }
+
+    const client = await db.connect()
+    try {
+      await client.query('BEGIN')
+      await client.query(
+        `UPDATE admins SET password_hash = $1, must_change_password = false, failed_logins = 0 WHERE id = $2`,
+        [bcrypt.hashSync(String(new_password), 10), me.id]
+      )
+      await logActivity(client, {
+        area: 'staff',
+        action: 'password_changed',
+        actor: req.admin,
+        branchId: me.branch_id,
+        targetType: 'admin',
+        targetId: me.id,
+        targetLabel: me.display_name || me.username,
+      })
+      await client.query('COMMIT')
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {})
+      if (err.code === '42703') return res.status(503).json({ error: ACCOUNTS_MIGRATION_HINT })
+      throw err
+    } finally {
+      client.release()
+    }
+
+    const updated = { ...me, must_change_password: false }
+    res.json({
+      token: signAdminToken(updated),
+      admin: {
+        id: me.id,
+        username: me.username,
+        display_name: me.display_name,
+        role: me.role,
+        branch_id: me.branch_id,
+        branch_name: me.branch_name || null,
+        must_change_password: false,
+      },
+    })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+/* ---------- Activity logs ----------
+   Three windows: booking, pharmacy and staff. Corporate sees every branch
+   (or one, with branch_id); managers see only their own branch; handlers
+   have no access. */
+router.get('/activity', async (req, res) => {
+  if (req.admin.role !== 'super' && req.admin.role !== 'manager') {
+    return res.status(403).json({ error: 'Only branch managers and the corporate admin can see the activity logs.' })
+  }
+  const area = AREAS.includes(req.query.area) ? req.query.area : null
+  if (!area) return res.status(400).json({ error: 'Choose Booking, Pharmacy or Staff.' })
+  const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
+  const from = isDay(req.query.from) ? req.query.from : null
+  const to = isDay(req.query.to) ? req.query.to : null
+  if (from && to && from > to) return res.status(400).json({ error: 'The start date is after the end date.' })
+
+  try {
+    const result = await listActivity({
+      area,
+      branchId: scopedBranchId(req, req.query.branch_id ? Number(req.query.branch_id) : null),
+      from,
+      to,
+      q: typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '',
+    })
+    res.json(result)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
 
 /* ---------- Dashboard summary ---------- */
 
@@ -199,7 +348,7 @@ router.patch('/bookings/:id', async (req, res) => {
       params.push(req.admin.branch_id)
       sql += ` AND branch_id = $${params.length}`
     }
-    sql += ` RETURNING id, status`
+    sql += ` RETURNING id, status, branch_id, reference, patient_name, booking_date`
     const { rows } = await db.query(sql, params)
     if (rows.length === 0) {
       const scope = req.admin.role !== 'super' ? ' AND branch_id = $2' : ''
@@ -210,7 +359,18 @@ router.patch('/bookings/:id', async (req, res) => {
       if (found.length === 0) return res.status(404).json({ error: 'Booking not found for your branch' })
       return res.status(409).json({ error: `This booking is already ${found[0].status.replace('_', '-')} and can't be changed that way. Refresh the list.` })
     }
-    res.json(rows[0])
+    const booking = rows[0]
+    await logAfter({
+      area: 'booking',
+      action: `booking_${booking.status}`,
+      actor: req.admin,
+      branchId: booking.branch_id,
+      targetType: 'booking',
+      targetId: booking.id,
+      targetLabel: booking.reference,
+      details: { patient: booking.patient_name, date: booking.booking_date, from },
+    })
+    res.json({ id: booking.id, status: booking.status })
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
@@ -288,11 +448,22 @@ router.patch('/orders/:id', async (req, res) => {
       params.push(req.admin.branch_id)
       sql += ` AND branch_id = $${params.length}`
     }
-    sql += ` RETURNING id, status, payment_status`
+    sql += ` RETURNING id, status, payment_status, branch_id, reference`
 
     const { rows } = await db.query(sql, params)
     if (rows.length === 0) return res.status(404).json({ error: 'Order not found for your branch' })
-    const data = rows[0]
+    const { branch_id: orderBranch, reference: orderRef, ...data } = rows[0]
+    for (const [field, value] of Object.entries(updates)) {
+      await logAfter({
+        area: 'pharmacy',
+        action: field === 'status' ? `order_${value}` : `payment_${value}`,
+        actor: req.admin,
+        branchId: orderBranch,
+        targetType: 'order',
+        targetId: data.id,
+        targetLabel: orderRef,
+      })
+    }
 
     if (previous && previous.status !== 'cancelled' && Array.isArray(previous.items)) {
       for (const item of previous.items) {
@@ -678,6 +849,16 @@ router.post('/inventory', requireManager, async (req, res) => {
       }
     }
 
+    await logAfter({
+      area: 'pharmacy',
+      action: 'medicine_added',
+      actor: req.admin,
+      branchId,
+      targetType: 'inventory',
+      targetId: data.id,
+      targetLabel: data.products?.name || '',
+      details: { opening_stock: stock, low_stock_at: data.low_stock_at },
+    })
     res.status(201).json({ ...data, stock })
   } catch (err) {
     if (isMissingInventory(err)) return res.status(503).json({ error: INVENTORY_MIGRATION_HINT })
@@ -710,11 +891,23 @@ router.patch('/inventory/:id', requireManager, async (req, res) => {
       params.push(req.admin.branch_id)
       sql += ` AND branch_id = $${params.length}`
     }
-    sql += ` RETURNING id, stock, low_stock_at, is_available`
+    sql += ` RETURNING id, stock, low_stock_at, is_available, branch_id, product_id`
 
     const { rows } = await db.query(sql, params)
     if (rows.length === 0) return res.status(404).json({ error: 'Medicine not found in your branch inventory' })
-    res.json(rows[0])
+    const { branch_id: invBranch, product_id: productId, ...item } = rows[0]
+    const { rows: named } = await db.query('SELECT name FROM products WHERE id = $1', [productId])
+    await logAfter({
+      area: 'pharmacy',
+      action: 'medicine_settings_changed',
+      actor: req.admin,
+      branchId: invBranch,
+      targetType: 'inventory',
+      targetId: item.id,
+      targetLabel: named[0]?.name || '',
+      details: updates,
+    })
+    res.json(item)
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
@@ -1142,69 +1335,242 @@ router.patch('/products/:id', async (req, res) => {
   }
 })
 
-/* ---------- Admin accounts CRUD ---------- */
+/* ---------- Staff accounts (corporate only) ----------
+   Following the RMIS way: the name in parts, checked here on the server;
+   role and branch can be changed; a reset gives a temporary password shown
+   once to the corporate admin, which the person replaces at next sign-in;
+   locked accounts are unlocked here; accounts are disabled, never deleted.
+   Every change is saved together with its Staff log entry, or not at all. */
+
+const ACCOUNT_COLUMNS = `a.id, a.username, a.display_name, a.role, a.branch_id, a.is_active, a.created_at,
+  a.first_name, a.middle_initial, a.last_name, a.suffix, a.locked_at, a.failed_logins, a.must_change_password,
+  b.name AS branch_name`
+
+const OLD_ACCOUNT_COLUMNS = `a.id, a.username, a.display_name, a.role, a.branch_id, a.is_active, a.created_at,
+  b.name AS branch_name`
+
+const accountLabel = (a) => a.display_name || a.username
+
+/* Runs fn(client) in one transaction; account changes and their log entry save together. */
+async function inAccountTransaction(res, fn) {
+  const client = await db.connect()
+  try {
+    await client.query('BEGIN')
+    const result = await fn(client)
+    await client.query('COMMIT')
+    return result
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {})
+    if (err.code === '42703') {
+      res.status(503).json({ error: ACCOUNTS_MIGRATION_HINT })
+      return undefined
+    }
+    throw err
+  } finally {
+    client.release()
+  }
+}
+
+async function loadAccount(client, id) {
+  const { rows } = await client.query(
+    `SELECT ${ACCOUNT_COLUMNS} FROM admins a LEFT JOIN branches b ON b.id = a.branch_id WHERE a.id = $1`,
+    [id]
+  )
+  return rows[0] || null
+}
 
 router.get('/admins', async (_req, res) => {
+  const list = (cols) =>
+    db.query(`SELECT ${cols} FROM admins a LEFT JOIN branches b ON b.id = a.branch_id ORDER BY a.role, a.username`)
   try {
-    const { rows } = await db.query(
-      `SELECT a.id, a.username, a.display_name, a.role, a.branch_id, a.is_active, b.name AS branch_name
-       FROM admins a
-       LEFT JOIN branches b ON b.id = a.branch_id
-       ORDER BY a.role, a.username`
-    )
-    const data = rows.map((r) => ({ ...r, branches: { name: r.branch_name } }))
-    res.json(data)
+    let result
+    let ready = true
+    try {
+      result = await list(ACCOUNT_COLUMNS)
+    } catch (err) {
+      if (err.code !== '42703') throw err
+      result = await list(OLD_ACCOUNT_COLUMNS)
+      ready = false
+    }
+    res.set('X-Accounts-Ready', ready ? '1' : '0')
+    res.json(result.rows.map((r) => ({ ...r, branches: { name: r.branch_name } })))
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
 })
-
-const STAFF_ROLES = ['manager', 'handler']
 
 router.post('/admins', async (req, res) => {
-  const { username, password, display_name, role, branch_id } = req.body || {}
-  if (!username || !password) return res.status(400).json({ error: 'Username and password are required' })
-  if (String(password).length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters' })
-
-  const isSuperAccount = role === 'super'
-  if (!isSuperAccount && !STAFF_ROLES.includes(role)) {
-    return res.status(400).json({ error: 'Role must be manager, handler, or super' })
-  }
-  if (!isSuperAccount && !branch_id) {
-    return res.status(400).json({ error: 'Managers and handlers must be assigned to a branch' })
-  }
+  const checked = validateNewAccount(req.body)
+  if (checked.error) return res.status(400).json({ error: checked.error })
+  const v = checked.value
 
   try {
-    const { rows } = await db.query(
-      `INSERT INTO admins (username, password_hash, display_name, role, branch_id)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING id, username, display_name, role, branch_id`,
-      [
-        username.toLowerCase().trim(),
-        bcrypt.hashSync(password, 10),
-        display_name || username,
-        isSuperAccount ? 'super' : role,
-        isSuperAccount ? null : branch_id,
-      ]
-    )
-    res.status(201).json(rows[0])
+    const created = await inAccountTransaction(res, async (client) => {
+      const { rows } = await client.query(
+        `INSERT INTO admins (username, password_hash, display_name, role, branch_id,
+                             first_name, middle_initial, last_name, suffix)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         RETURNING id`,
+        [v.username, bcrypt.hashSync(v.password, 10), v.display_name, v.role, v.branch_id,
+         v.first_name, v.middle_initial, v.last_name, v.suffix]
+      )
+      const account = await loadAccount(client, rows[0].id)
+      await logActivity(client, {
+        area: 'staff',
+        action: 'account_created',
+        actor: req.admin,
+        branchId: account.branch_id,
+        targetType: 'admin',
+        targetId: account.id,
+        targetLabel: accountLabel(account),
+        details: { username: account.username, role: account.role, branch: account.branch_name || null },
+      })
+      return account
+    })
+    if (created) res.status(201).json(created)
   } catch (err) {
-    if (err.code === '23505') return res.status(409).json({ error: 'That username is already taken' })
+    if (err.code === '23505') return res.status(409).json({ error: 'That username is already taken.' })
+    if (err.code === '23503') return res.status(400).json({ error: 'That branch does not exist.' })
     res.status(500).json({ error: err.message })
   }
 })
 
+/* Edit the name, role or branch. */
 router.patch('/admins/:id', async (req, res) => {
-  const updates = {}
-  if (req.body?.password) updates.password_hash = bcrypt.hashSync(req.body.password, 10)
-  if (req.body?.display_name !== undefined) updates.display_name = req.body.display_name
-  if (req.body?.is_active !== undefined) updates.is_active = req.body.is_active
-  if (Object.keys(updates).length === 0) return res.status(400).json({ error: 'Nothing to update' })
-
+  const id = Number(req.params.id)
   try {
-    const { text, values } = buildUpdate('admins', Number(req.params.id), updates, 'id, username, is_active')
-    const { rows } = await db.query(text, values)
-    res.json(rows[0])
+    const result = await inAccountTransaction(res, async (client) => {
+      const current = await loadAccount(client, id)
+      if (!current) return { status: 404, error: 'Account not found.' }
+      const checked = validateAccountUpdate(req.body, current)
+      if (checked.error) return { status: 400, error: checked.error }
+      const changes = checked.value
+      if (id === req.admin.id && changes.role && changes.role !== 'super') {
+        return { status: 400, error: 'You cannot take away your own corporate admin role.' }
+      }
+
+      const { text, values } = buildUpdate('admins', id, changes, 'id')
+      await client.query(text, values)
+      const updated = await loadAccount(client, id)
+
+      /* One log entry per kind of change, with what it was and what it is now. */
+      const entries = []
+      if (changes.display_name !== undefined && changes.display_name !== current.display_name) {
+        entries.push(['name_changed', { from: current.display_name, to: updated.display_name }])
+      }
+      if (changes.role !== undefined) entries.push(['role_changed', { from: current.role, to: updated.role }])
+      if (changes.branch_id !== undefined) {
+        entries.push(['branch_changed', { from: current.branch_name || null, to: updated.branch_name || null }])
+      }
+      for (const [action, details] of entries) {
+        await logActivity(client, {
+          area: 'staff',
+          action,
+          actor: req.admin,
+          branchId: updated.branch_id ?? current.branch_id,
+          targetType: 'admin',
+          targetId: id,
+          targetLabel: accountLabel(updated),
+          details,
+        })
+      }
+      return { account: updated }
+    })
+    if (!result) return
+    if (result.error) return res.status(result.status).json({ error: result.error })
+    res.json(result.account)
+  } catch (err) {
+    if (err.code === '23503') return res.status(400).json({ error: 'That branch does not exist.' })
+    res.status(500).json({ error: err.message })
+  }
+})
+
+/* Reset password: a new temporary one, shown once in the response and never stored or logged in plain text. */
+router.post('/admins/:id/reset-password', async (req, res) => {
+  const id = Number(req.params.id)
+  try {
+    const temp = generateTempPassword()
+    const result = await inAccountTransaction(res, async (client) => {
+      const current = await loadAccount(client, id)
+      if (!current) return { status: 404, error: 'Account not found.' }
+      if (id === req.admin.id) return { status: 400, error: 'Change your own password from your account menu instead.' }
+      await client.query(
+        `UPDATE admins SET password_hash = $1, must_change_password = true, failed_logins = 0, locked_at = NULL WHERE id = $2`,
+        [bcrypt.hashSync(temp, 10), id]
+      )
+      await logActivity(client, {
+        area: 'staff',
+        action: 'password_reset',
+        actor: req.admin,
+        branchId: current.branch_id,
+        targetType: 'admin',
+        targetId: id,
+        targetLabel: accountLabel(current),
+        details: current.locked_at ? { also_unlocked: true } : {},
+      })
+      return { account: await loadAccount(client, id) }
+    })
+    if (!result) return
+    if (result.error) return res.status(result.status).json({ error: result.error })
+    res.json({ account: result.account, temporary_password: temp })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+router.post('/admins/:id/unlock', async (req, res) => {
+  const id = Number(req.params.id)
+  try {
+    const result = await inAccountTransaction(res, async (client) => {
+      const current = await loadAccount(client, id)
+      if (!current) return { status: 404, error: 'Account not found.' }
+      if (!current.locked_at) return { status: 409, error: 'This account is not locked.' }
+      await client.query(`UPDATE admins SET failed_logins = 0, locked_at = NULL WHERE id = $1`, [id])
+      await logActivity(client, {
+        area: 'staff',
+        action: 'account_unlocked',
+        actor: req.admin,
+        branchId: current.branch_id,
+        targetType: 'admin',
+        targetId: id,
+        targetLabel: accountLabel(current),
+      })
+      return { account: await loadAccount(client, id) }
+    })
+    if (!result) return
+    if (result.error) return res.status(result.status).json({ error: result.error })
+    res.json(result.account)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+/* Disable or re-enable. Nothing is deleted; a disabled account cannot sign in. */
+router.post('/admins/:id/status', async (req, res) => {
+  const id = Number(req.params.id)
+  const active = req.body?.is_active
+  if (typeof active !== 'boolean') return res.status(400).json({ error: 'Say whether the account should be active.' })
+  if (id === req.admin.id && !active) return res.status(400).json({ error: 'You cannot disable your own account.' })
+  try {
+    const result = await inAccountTransaction(res, async (client) => {
+      const current = await loadAccount(client, id)
+      if (!current) return { status: 404, error: 'Account not found.' }
+      if (current.is_active === active) return { account: current }
+      await client.query(`UPDATE admins SET is_active = $1 WHERE id = $2`, [active, id])
+      await logActivity(client, {
+        area: 'staff',
+        action: active ? 'account_enabled' : 'account_disabled',
+        actor: req.admin,
+        branchId: current.branch_id,
+        targetType: 'admin',
+        targetId: id,
+        targetLabel: accountLabel(current),
+      })
+      return { account: await loadAccount(client, id) }
+    })
+    if (!result) return
+    if (result.error) return res.status(result.status).json({ error: result.error })
+    res.json(result.account)
   } catch (err) {
     res.status(500).json({ error: err.message })
   }

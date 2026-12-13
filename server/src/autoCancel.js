@@ -1,4 +1,5 @@
 import { db } from './db.js'
+import { logAfter } from './activityLog.js'
 
 /* Pending bookings that no one confirmed by the end of the day before the
    appointment are cancelled, so their slot opens up again.
@@ -22,10 +23,24 @@ const EXPIRED = `status = 'pending'
 
 export async function cancelUnconfirmedBookings() {
   try {
-    const { rowCount } = await db.query(
-      `UPDATE bookings SET status = 'cancelled', cancel_reason = 'not_confirmed' WHERE ${EXPIRED}`
+    const { rows } = await db.query(
+      `UPDATE bookings SET status = 'cancelled', cancel_reason = 'not_confirmed' WHERE ${EXPIRED}
+       RETURNING id, branch_id, reference, patient_name, booking_date`
     )
-    return rowCount
+    /* Booking log: cancelled by the system, not a person. */
+    for (const b of rows) {
+      await logAfter({
+        area: 'booking',
+        action: 'booking_auto_cancelled',
+        actor: null,
+        branchId: b.branch_id,
+        targetType: 'booking',
+        targetId: b.id,
+        targetLabel: b.reference,
+        details: { patient: b.patient_name, date: b.booking_date, reason: 'not_confirmed' },
+      })
+    }
+    return rows.length
   } catch (err) {
     // cancel_reason arrives with migration 008; cancel without it until then
     if (err.code !== '42703') throw err

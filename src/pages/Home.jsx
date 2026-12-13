@@ -66,6 +66,8 @@ function HeroPage() {
   const [idx, setIdx] = useState({ cur: 0, prev: -1 })
 
   useEffect(() => {
+    // Keep the first photo still for people who asked their device to reduce motion.
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const id = setInterval(() => {
       setIdx((s) => ({ cur: (s.cur + 1) % HERO_BG_IMAGES.length, prev: s.cur }))
     }, 5000)

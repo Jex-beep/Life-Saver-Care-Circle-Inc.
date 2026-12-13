@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { adminApi } from '../../api.js'
+import { adminApi, getAdminBranches } from '../../api.js'
 import { useAdmin } from './AdminRoutes.jsx'
 import { REPORT_TITLE, REPORT_BRAND, REPORT_COLUMNS, withDerived, cellValue, reportSummary, formatCell } from './reportTemplate.js'
 import {
@@ -41,8 +41,7 @@ export default function Reports() {
 
   useEffect(() => {
     if (!isSuper) return
-    adminApi
-      .get('/branches')
+    getAdminBranches()
       .then((list) => {
         setBranches(list)
         setBranchId((current) => current ?? list[0]?.id ?? null)

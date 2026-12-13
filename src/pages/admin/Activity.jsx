@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { adminApi } from '../../api.js'
+import { adminApi, getAdminBranches } from '../../api.js'
 import { useAdmin } from './AdminRoutes.jsx'
 
 /**
@@ -111,7 +111,7 @@ export default function Activity() {
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
-    if (isSuper) adminApi.get('/branches').then(setBranches).catch(() => {})
+    if (isSuper) getAdminBranches().then(setBranches).catch(() => {})
   }, [isSuper])
 
   /* Search waits for a pause in typing. */

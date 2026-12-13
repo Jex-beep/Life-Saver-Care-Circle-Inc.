@@ -54,6 +54,26 @@ export const api = {
   get: (path) => request(path),
   post: (path, body) => request(path, { method: 'POST', body }),
 }
+
+/* The branch list barely changes, so each side fetches it once per visit and
+   every page shares that copy. A failed fetch is not kept, so the next page
+   tries again. Saving a change to branches clears the staff copy. */
+function cachedOnce(load) {
+  let pending = null
+  const get = () => {
+    pending ??= load().catch((err) => {
+      pending = null
+      throw err
+    })
+    return pending
+  }
+  get.clear = () => {
+    pending = null
+  }
+  return get
+}
+
+export const getBranches = cachedOnce(() => api.get('/branches'))
  
 const TOKEN_KEY = 'ls_admin_session'
  
@@ -75,14 +95,22 @@ function adminRequest(path, opts = {}) {
   return request(`/admin${path}`, { ...opts, token: session?.token })
 }
  
+/* A write to /branches makes the shared staff copy stale. */
+const write = (path, options) => {
+  if (path.startsWith('/branches')) getAdminBranches.clear()
+  return adminRequest(path, options)
+}
+
 export const adminApi = {
   login: (username, password) => request('/admin/login', { method: 'POST', body: { username, password } }),
   get: (path) => adminRequest(path),
-  post: (path, body) => adminRequest(path, { method: 'POST', body }),
-  patch: (path, body) => adminRequest(path, { method: 'PATCH', body }),
-  put: (path, body) => adminRequest(path, { method: 'PUT', body }),
-  delete: (path) => adminRequest(path, { method: 'DELETE' }),
+  post: (path, body) => write(path, { method: 'POST', body }),
+  patch: (path, body) => write(path, { method: 'PATCH', body }),
+  put: (path, body) => write(path, { method: 'PUT', body }),
+  delete: (path) => write(path, { method: 'DELETE' }),
 }
+
+export const getAdminBranches = cachedOnce(() => adminApi.get('/branches'))
  
 export const peso = (n) =>
   new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(Number(n) || 0)

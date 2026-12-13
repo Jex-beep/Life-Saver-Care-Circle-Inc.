@@ -5,7 +5,9 @@ import { PhoneIcon, MailIcon, FacebookIcon, ChatIcon } from './Icons.jsx'
 /* Contact strip used as the last section of every public page. The request
    form lives on its own page (/ask) so Book Now stays only for booking. */
 export default function FooterPage() {
-  const onAskPage = useLocation().pathname === '/ask'
+  const { pathname } = useLocation()
+  const onAskPage = pathname === '/ask'
+  const onTrackPage = pathname === '/track'
 
   return (
     <div className="fpage2">
@@ -52,7 +54,7 @@ export default function FooterPage() {
         </div>
       )}
 
-      {!STATIC_MODE && (
+      {!STATIC_MODE && !onTrackPage && (
         <div className="cm-track-banner">
           <div>
             <span className="cm-eyebrow">Need order status?</span>

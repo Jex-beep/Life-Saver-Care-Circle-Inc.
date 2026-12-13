@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { api } from '../api.js'
+import { api, getBranches } from '../api.js'
 import { branchBadges } from './Branches.jsx'
 import { shortBranchName } from '../data/branches.js'
 import { CheckCircleIcon } from '../components/Icons.jsx'
@@ -114,7 +114,7 @@ export default function Book() {
   const firstRender = useRef(true)
 
   useEffect(() => {
-    Promise.all([api.get('/branches'), api.get('/services')])
+    Promise.all([getBranches(), api.get('/services')])
       .then(([b, s]) => {
         setBranches(b.filter((x) => !x.target_client.includes('Drug Store')))
         setServices(s)

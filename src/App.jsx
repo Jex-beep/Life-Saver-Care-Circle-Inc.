@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Routes, Route, Outlet, Navigate, Link } from 'react-router-dom'
 import { STATIC_MODE } from './config.js'
 import { api } from './api.js'
@@ -12,7 +12,8 @@ import Pharmacy from './pages/Pharmacy.jsx'
 import Track from './pages/Track.jsx'
 import Ask from './pages/Ask.jsx'
 import PharmacyStatic from './pages/static/PharmacyStatic.jsx'
-import AdminRoutes from './pages/admin/AdminRoutes.jsx'
+/* The staff console loads only when someone opens /admin, so patients never download it. */
+const AdminRoutes = lazy(() => import('./pages/admin/AdminRoutes.jsx'))
 import './App.css'
 import './pages.css'
 import './mobile.css'
@@ -92,7 +93,14 @@ function FullApp() {
         <Route path="/track" element={<Track />} />
         <Route path="/ask" element={<Ask />} />
       </Route>
-      <Route path="/admin/*" element={<AdminRoutes />} />
+      <Route
+        path="/admin/*"
+        element={
+          <Suspense fallback={<p className="adm-loading">Loading the console…</p>}>
+            <AdminRoutes />
+          </Suspense>
+        }
+      />
     </Routes>
   )
 }

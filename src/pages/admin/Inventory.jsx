@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { adminApi, peso } from '../../api.js'
+import { adminApi, getAdminBranches, peso } from '../../api.js'
 import { useAdmin } from './AdminRoutes.jsx'
 import { PillIcon, SearchIcon, BuildingIcon } from '../../components/Icons.jsx'
 
@@ -612,7 +612,7 @@ export default function Inventory() {
 
   useEffect(() => {
     if (!isSuper) return
-    adminApi.get('/branches').then((list) => {
+    getAdminBranches().then((list) => {
       setBranches(list)
       setBranchId((current) => current ?? list[0]?.id ?? null)
     }).catch(() => {})

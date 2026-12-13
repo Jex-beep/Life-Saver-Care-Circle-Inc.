@@ -1177,7 +1177,7 @@
 .ab-vision {
   background:
     linear-gradient(rgba(19, 16, 42, 0.85), rgba(19, 16, 42, 0.85)),
-    url('/people.jpg') center / cover no-repeat;
+    url('/people.webp') center / cover no-repeat;
   padding: 112px 24px;
 }
 
@@ -2512,6 +2512,13 @@ code {
   letter-spacing: 1px;
 }
 
+/* The hint reads like every other input; only the typed reference is monospace. */
+.track-form input::placeholder {
+  text-transform: none;
+  font-family: inherit;
+  letter-spacing: normal;
+}
+
 .order-items {
   list-style: none;
   padding: 0;
@@ -3090,7 +3097,7 @@ code {
 .svc-showcase-scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(to top, rgba(16, 14, 34, 0.9) 0%, rgba(16, 14, 34, 0.35) 55%, transparent 100%);
+  background: linear-gradient(to top, rgba(16, 14, 34, 0.92) 0%, rgba(16, 14, 34, 0.7) 55%, rgba(16, 14, 34, 0.25) 100%);
 }
 
 .svc-showcase-content {
@@ -3115,7 +3122,8 @@ code {
   font-weight: 800;
   margin: 0 0 12px;
   letter-spacing: -0.01em;
-  color: #ffff;
+  color: #fff;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
 }
 
 .svc-showcase-content > p {

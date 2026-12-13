@@ -441,7 +441,7 @@
   max-width: 1112px;
   background:
     linear-gradient(120deg, rgba(75, 79, 176, 0.94) 0%, rgba(90, 94, 196, 0.88) 100%),
-    url('/people.jpg') center / cover no-repeat;
+    url('/people.webp') center / cover no-repeat;
   border-radius: var(--radius-xl);
   text-align: center;
   padding: 72px 24px;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { STATIC_MODE } from '../config.js'
-import { api } from '../api.js'
+import { getBranches } from '../api.js'
 import { BRANCHES } from '../data/branches.js'
 import Pager from '../components/Pager.jsx'
 import FooterPage from '../components/FooterPage.jsx'
@@ -90,8 +90,7 @@ export default function Branches() {
 
   useEffect(() => {
     if (STATIC_MODE) return
-    api
-      .get('/branches')
+    getBranches()
       .then((data) => setBranches(Array.isArray(data) ? data : []))
       .catch((e) => {
         setError(e.message)

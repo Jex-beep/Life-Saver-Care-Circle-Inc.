@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { adminApi } from '../../api.js'
+import { adminApi, getAdminBranches } from '../../api.js'
 import { useAdmin } from './AdminRoutes.jsx'
 import useStagger from '../../components/bits/useStagger.js'
 
@@ -25,7 +25,7 @@ export default function Capacity() {
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    if (isSuper) adminApi.get('/branches').then(setBranches).catch(() => {})
+    if (isSuper) getAdminBranches().then(setBranches).catch(() => {})
   }, [isSuper])
 
   const load = useCallback(() => {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { adminApi, peso } from '../../api.js'
+import { adminApi, getAdminBranches, peso } from '../../api.js'
 import { useAdmin } from './AdminRoutes.jsx'
 
 const TABS = ['Branches', 'Services', 'Medicines', 'Accounts']
@@ -178,7 +178,7 @@ function BranchesTab() {
                   </>
                 )}
               </td>
-              <td><button type="button" onClick={() => toggle(b)}>{b.is_active ? 'Deactivate' : 'Activate'}</button></td>
+              <td><button type="button" className={b.is_active ? 'danger' : ''} onClick={() => toggle(b)}>{b.is_active ? 'Deactivate' : 'Activate'}</button></td>
             </tr>
           ))}
         </tbody>
@@ -231,7 +231,7 @@ function ServicesTab() {
               <td>{s.name}</td>
               <td>{s.description}</td>
               <td>{s.duration_min} min</td>
-              <td><button type="button" onClick={() => toggle(s)}>{s.is_active ? 'Deactivate' : 'Activate'}</button></td>
+              <td><button type="button" className={s.is_active ? 'danger' : ''} onClick={() => toggle(s)}>{s.is_active ? 'Deactivate' : 'Activate'}</button></td>
             </tr>
           ))}
         </tbody>
@@ -294,7 +294,7 @@ function MedicinesTab() {
               <td>{p.category}</td>
               <td>{peso(p.price)}</td>
               <td>{p.requires_rx ? 'Yes' : ''}</td>
-              <td><button type="button" onClick={() => toggle(p)}>{p.is_active ? 'Deactivate' : 'Activate'}</button></td>
+              <td><button type="button" className={p.is_active ? 'danger' : ''} onClick={() => toggle(p)}>{p.is_active ? 'Deactivate' : 'Activate'}</button></td>
             </tr>
           ))}
         </tbody>
@@ -361,7 +361,7 @@ function AccountsTab() {
   const [notice, setNotice] = useState('')
 
   useEffect(() => {
-    adminApi.get('/branches').then(setBranches).catch(() => {})
+    getAdminBranches().then(setBranches).catch(() => {})
   }, [])
 
   /* Before migration 009 the accounts have no name parts yet. */

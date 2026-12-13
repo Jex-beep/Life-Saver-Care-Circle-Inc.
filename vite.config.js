@@ -27,7 +27,8 @@ export default defineConfig(({ mode }) => {
     },
 
     build: {
-      sourcemap: true,
+      /* No public source maps: they publish readable source code. */
+      sourcemap: false,
     },
   }
 })

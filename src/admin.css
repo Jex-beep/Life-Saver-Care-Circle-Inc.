@@ -846,16 +846,35 @@
 /* ---------- Tabs & inline forms (Manage page) ---------- */
 
 .tabs {
+  /* One tab style across the console: underlined, as on Activity. */
   display: flex;
-  gap: 8px;
+  gap: 4px;
   margin-bottom: 24px;
-  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
 }
 
+.tabs .tab {
+  font-size: 14px;
+  padding: 10px 18px;
+  min-height: 40px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+}
+
+.tabs .tab:hover { color: var(--text-h); }
+
 .tabs .tab.active {
-  background: var(--accent);
-  color: #fff;
-  border-color: var(--accent);
+  color: #d63e18;
+  border-bottom-color: #d63e18;
+}
+
+.tabs .tab:focus-visible {
+  outline: 2px solid #d63e18;
+  outline-offset: -2px;
 }
 
 .inline-form {
@@ -1399,7 +1418,6 @@
 /* Secondary: white with a border. Used for row actions, tabs and presets. */
 .adm-main .row-actions button,
 .adm-main .admin-table button:not(.btn):not(.link-btn),
-.adm-main .tabs .tab,
 .adm-main .adm-preset,
 .adm-main .adm-block-delete,
 .adm-main .inv-add-head button:not(.btn) {
@@ -1415,18 +1433,14 @@
 }
 
 .adm-main .tabs {
-  margin: 0;
+  margin: 0 0 20px;
 }
 
-.adm-main .tabs .tab.active {
-  background: var(--accent-bg);
-  border-color: var(--accent-border);
-  color: var(--accent-strong);
-}
-
-/* Danger: red text, red edge on hover. */
-.adm-main button.danger {
+/* Danger: red text and a red edge, so risky actions stand out before hover. */
+.adm-main button.danger,
+.adm-main .admin-table button.danger:not(.btn) {
   color: var(--danger);
+  border-color: rgba(198, 40, 64, 0.4);
 }
 
 .adm-main .link-btn {
@@ -1484,11 +1498,15 @@
 
 .adm-empty {
   margin: 0;
-  padding: 28px 20px;
+  padding: 72px 20px 28px;
+  /* A quiet tray icon so an empty list reads as "nothing yet", not as broken. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 24 24' fill='none' stroke='%239aa0ae' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12h-6l-2 3h-4l-2-3H2'/%3E%3Cpath d='M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center 24px;
   text-align: center;
   font-size: 14px;
   color: var(--text);
-  background: var(--surface);
+  background-color: var(--surface);
   border: 1px dashed var(--border);
   border-radius: var(--radius-lg);
 }
@@ -1792,19 +1810,30 @@
 .activity-target { font-weight: 600; }
 .activity-details { color: #5a5f6e; font-size: 13px; }
 .notice-box {
-  background: #fff7e6;
-  border: 1px solid #f2d39b;
-  color: #6b4a00;
-  border-radius: 10px;
-  padding: 10px 14px;
-  margin: 0 0 14px;
+  /* Same amber note as .staffing-note: one notice style across the console. */
+  border: 1px solid rgba(232, 152, 31, 0.35);
+  background: rgba(232, 152, 31, 0.08);
+  color: var(--text-h);
+  border-radius: var(--radius-lg);
+  padding: 12px 18px;
+  margin: 0 0 18px;
+  font-size: 14px;
 }
-.btn-danger {
-  background: #fff;
-  color: #a12a10;
-  border: 1px solid #e8b3a6;
+.btn-danger,
+.admin-table button.btn-danger {
+  background: var(--surface);
+  color: var(--danger);
+  border: 1px solid rgba(198, 40, 64, 0.4);
 }
-.btn-danger:hover { background: #fde8e4; }
+.btn-danger:hover,
+.admin-table button.btn-danger:hover { background: rgba(198, 40, 64, 0.06); border-color: rgba(198, 40, 64, 0.5); }
+
+/* Risky actions anywhere in a table share the red outline, not only on hover. */
+.row-actions button.danger,
+.admin-table button.danger {
+  color: var(--danger);
+  border-color: rgba(198, 40, 64, 0.4);
+}
 .sr-only {
   position: absolute;
   width: 1px;
@@ -1865,3 +1894,15 @@
 .password-actions { flex-wrap: wrap; }
 .password-actions .btn { flex: 1 1 160px; }
 .admin-login .show-pw { width: auto; }
+
+.adm-loading {
+  padding: 48px 20px;
+  text-align: center;
+  color: var(--text);
+}
+
+.adm-main .row-actions button.btn-danger,
+.adm-main .row-actions button.danger {
+  color: var(--danger);
+  border-color: rgba(198, 40, 64, 0.4);
+}

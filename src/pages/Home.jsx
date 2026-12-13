@@ -29,7 +29,7 @@ const SERVICES = [
     title: 'Laboratory Services',
     description: 'Reliable diagnostic testing for routine monitoring and physician requests.',
     duration: '15–45 min',
-    image: '/ls-stock-image2.jpg',
+    image: '/ls-stock-image2.webp',
     tags: ['Blood work and screenings', 'Same-day results on select tests', 'Physician-requested panels'],
   },
   {
@@ -37,7 +37,7 @@ const SERVICES = [
     title: 'Vaccination',
     description: 'Routine and travel vaccine support for children, adults, and families.',
     duration: '10–15 min',
-    image: '/ls-injection.jpg',
+    image: '/ls-injection.webp',
     tags: ['Routine immunizations', 'Travel vaccines', 'All ages welcome'],
   },
   {
@@ -45,18 +45,18 @@ const SERVICES = [
     title: 'Medical Certificates',
     description: 'Fit-to-work and other certificates processed after proper clinical assessment.',
     duration: 'Same day',
-    image: '/ls-givingmedicine.jpg',
+    image: '/ls-givingmedicine.webp',
     tags: ['Fit-to-work certificates', 'Pre-employment clearance', 'Processed same day'],
   },
 ]
 
 const FACILITIES = [
-  { src: '/ls-stock-image2.jpg', caption: 'PhilHealth Yakap Primary Care Clinics' },
-  { src: '/dentist-office.jpg', caption: 'Modern treatment rooms and equipment' },
-  { src: '/ls-stock-image.jpg', caption: 'Mobile clinics bringing care to your barangay' },
+  { src: '/ls-stock-image2.webp', caption: 'PhilHealth Yakap Primary Care Clinics' },
+  { src: '/dentist-office.webp', caption: 'Modern treatment rooms and equipment' },
+  { src: '/ls-stock-image.webp', caption: 'Mobile clinics bringing care to your barangay' },
 ]
 
-const HERO_BG_IMAGES = ['/ls-hero-image.jpg', '/ls-givingmedicine.jpg', '/ls-injection.jpg']
+const HERO_BG_IMAGES = ['/ls-hero-image.jpg', '/ls-givingmedicine.webp', '/ls-injection.webp']
 
 const CATEGORY_LABELS = { news: 'News', hiring: "We're Hiring", advisory: 'Advisory' }
 
@@ -200,9 +200,7 @@ function ServicesPage() {
             </div>
 
             <div className="svc-showcase-footer">
-              <p>
-                Add real branch availability later, but keep this page focused on helping patients decide and book.
-              </p>
+              <p>Pick a branch and a time that suits you. The branch confirms your visit before the day.</p>
 
               {STATIC_MODE ? (
                 <Link to="/branches" className="btn btn-primary">
@@ -247,7 +245,7 @@ function AboutPage() {
       <div className="ab-home-mosaic">
         <figure className="ab-home-mosaic-big">
           <img
-            src="/ls-stalls.jpg"
+            src="/ls-stalls.webp"
             alt="Life Saver medical team"
             loading="lazy"
           />
@@ -260,7 +258,7 @@ function AboutPage() {
 
         <figure className="ab-home-mosaic-small">
           <img
-            src="/ls-givingmedicine.jpg"
+            src="/ls-givingmedicine.webp"
             alt="Primary care consultation"
             loading="lazy"
           />
@@ -269,7 +267,7 @@ function AboutPage() {
 
         <figure className="ab-home-mosaic-small">
           <img
-            src="/dentist-office.jpg"
+            src="/dentist-office.webp"
             alt="Clinic facilities and equipment"
             loading="lazy"
           />
